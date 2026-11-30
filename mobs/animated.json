@@ -5,7 +5,7 @@
     {
       "custom_model_data": 100001,
       "name": "mithril_dragon",
-      "model": "mithril_dragon.bbmodel",
+      "model": "../../assets/ms/models/mobs/dragon/mithril_dragon.bbmodel",
       "scale": 3,
       "clips": {
         "walking": 1,
@@ -1466,7 +1466,7 @@
     {
       "custom_model_data": 100110,
       "name": "tree_spirit",
-      "model": "tree_spirit.bbmodel",
+      "model": "../../assets/ms/models/mobs/tree_spirit_lc/tree_spirit.bbmodel",
       "scale": 1.25,
       "clips": {
         "walking": 1,
@@ -1665,16 +1665,6 @@
         "defend": 5
       },
       "drop": 0.14
-    },
-    {
-      "custom_model_data": 100317,
-      "name": "NPC_boy",
-      "model": "../../assets/ms/models/mobs/quest/boy.bbmodel",
-      "scale": 1,
-      "clips": {
-        "walking": 1,
-        "idle": 2
-      }
     },
     {
       "custom_model_data": 100318,
@@ -2321,15 +2311,6 @@
       }
     },
     {
-      "custom_model_data": 100125,
-      "name": "butterflies_black_warlock",
-      "model": "../../assets/ms/models/mobs/hunter/butterflies/black_warlock.bbmodel",
-      "scale": 1,
-      "clips": {
-        "idle": 1
-      }
-    },
-    {
       "custom_model_data": 100126,
       "name": "baby_impling",
       "model": "../../assets/ms/models/mobs/hunter/implings/baby_impling.bbmodel",
@@ -2473,46 +2454,6 @@
       "custom_model_data": 100140,
       "name": "salamander_red_salamander",
       "model": "../../assets/ms/models/mobs/hunter/salamander/red_salamander.bbmodel",
-      "scale": 1,
-      "clips": {
-        "walking": 1,
-        "idle": 2
-      }
-    },
-    {
-      "custom_model_data": 100141,
-      "name": "salamanders_black_salamander",
-      "model": "../../assets/ms/models/mobs/hunter/salamanders/black_salamander.bbmodel",
-      "scale": 1,
-      "clips": {
-        "walking": 1,
-        "idle": 2
-      }
-    },
-    {
-      "custom_model_data": 100142,
-      "name": "salamanders_orange_salamander",
-      "model": "../../assets/ms/models/mobs/hunter/salamanders/orange_salamander.bbmodel",
-      "scale": 1,
-      "clips": {
-        "walking": 1,
-        "idle": 2
-      }
-    },
-    {
-      "custom_model_data": 100143,
-      "name": "salamanders_red_salamander",
-      "model": "../../assets/ms/models/mobs/hunter/salamanders/red_salamander.bbmodel",
-      "scale": 1,
-      "clips": {
-        "walking": 1,
-        "idle": 2
-      }
-    },
-    {
-      "custom_model_data": 100144,
-      "name": "salamanders_swamp_lizard",
-      "model": "../../assets/ms/models/mobs/hunter/salamanders/swamp_lizard.bbmodel",
       "scale": 1,
       "clips": {
         "walking": 1,
@@ -3768,19 +3709,7 @@
         "walking": 1,
         "idle": 2
       }
-    },
-    {
-      "custom_model_data": 100316,
-      "name": "zanaris_tree_spirit",
-      "model": "../../assets/ms/models/mobs/tree_spirit_lc/zanaris_tree_spirit.bbmodel",
-      "scale": 1,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      }
     }
   ],
-  "_model_locations": "Model paths are relative to mobs/models. Relocated sources use ../../assets/ms/models/mobs/. Original skillcapes, mithril_dragon and master-only tree_spirit retain their existing mobs/models sources."
+  "_model_locations": "Mob sources are in assets/ms/models/mobs; model paths resolve relative to mobs/models. Skillcape props remain in mobs/models."
 }

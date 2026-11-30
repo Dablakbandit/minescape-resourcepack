@@ -56,6 +56,19 @@ jobs:
         # the mobs stitch plays; count_icons.py lists them on leather horse armour.
         run: python .github/scripts/build_mobs.py
 
+      - name: Posed NPCs' head items
+        # Each head item's two copies for a posed NPC (posed_heads.py): its own, every face tinted, and a marker
+        # stand's, posed with the head; count_icons.py lists them on leather horse armour. Before legacy_models.py,
+        # which takes their elements as any model's.
+        run: python .github/scripts/posed_heads.py
+
+      - name: Models for clients before 1.21.11
+        # A model whose elements turn in ways older clients reject (any angle, or about x, y and z at once, as
+        # Blockbench writes for 1.21.11) is drawn as the missing model there: each such model as drawn goes to
+        # an overlay for the clients that take it, and in its place the nearest the older ones can load. Before
+        # count_icons.py, whose copies take the model's elements.
+        run: python .github/scripts/legacy_models.py
+
       - name: Cache Minecraft shaders
         # Each release's text shader, read once from its client jar; a new release adds to it.
         uses: actions/cache@v6
@@ -97,6 +110,20 @@ jobs:
         # text with; the full pack's, which the low one's fonts are the same as.
         if: matrix.set == 'full'
         run: python .github/scripts/font_sizes.py run/fonts.json
+
+      - name: Posed NPCs
+        # The poses (armour/poses.json: their ids, which a posed NPC's skin marker and armour dye carry), the
+        # marker and the dye's layout, and the order of the gloves', amulets' and capes' tables the dye indexes
+        # (poses.py), for the plugin.
+        if: matrix.set == 'full'
+        run: python .github/scripts/poses.py run/poses.json
+
+      - name: Item frame model reach
+        # How far each item's model reaches from an item frame holding it, for the plugin's culling of
+        # frames behind blocks (scenery models can reach several blocks past their frame). Reads the 1.18.2
+        # item overrides, so before the 1.21.4 item upgrade.
+        if: matrix.set == 'full'
+        run: python .github/scripts/build_frame_bounds.py run/frame_bounds.json
 
       - name: Archive dev
         if: matrix.set == 'full'
@@ -143,6 +170,12 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" .
           python .github/scripts/count_icons.py --items
 
+      - name: Models for clients from 1.21.6, as upgraded
+        # The upgrader moved the block textures item models draw to item/ in the base folder only: the overlay
+        # copies of legacy_models.py take them (and their parents) from there again, or from 26.1 a copy
+        # still naming block/ breaks every model of its item.
+        run: python .github/scripts/legacy_models.py --sync
+
       - name: Check item models' atlases
         # From 26.1 an item model mixing item textures with a missing one breaks its whole item.
         if: matrix.set == 'full'
@@ -153,7 +186,8 @@ jobs:
 
       - name: Upload to the run's draft release
         # the zips with their SHA1s, side by side; the full pack's job also brings run/noted.txt, and the
-        # font sizes and animated mobs (build_mobs.py: their clips and hitboxes, for the plugin)
+        # font sizes, animated mobs (build_mobs.py: their clips and hitboxes, for the plugin) and posed NPCs' poses
+        # and tables (poses.py)
         run: |
           for file in *.zip; do
             sha1sum "$file" | cut -d ' ' -f 1 > "$file.sha1"
@@ -162,7 +196,9 @@ jobs:
           if [ "${{ matrix.set }}" = full ]; then
             sha1sum run/fonts.json | cut -d ' ' -f 1 > run/fonts.json.sha1
             sha1sum run/mobs.json | cut -d ' ' -f 1 > run/mobs.json.sha1
-            files+=(run/noted.txt run/fonts.json run/fonts.json.sha1 run/mobs.json run/mobs.json.sha1)
+            sha1sum run/frame_bounds.json | cut -d ' ' -f 1 > run/frame_bounds.json.sha1
+            sha1sum run/poses.json | cut -d ' ' -f 1 > run/poses.json.sha1
+            files+=(run/noted.txt run/fonts.json run/fonts.json.sha1 run/mobs.json run/mobs.json.sha1 run/frame_bounds.json run/frame_bounds.json.sha1 run/poses.json run/poses.json.sha1)
           fi
           # the full pack's job made the draft as it began; wait for it no more than five minutes
           for i in $(seq 60); do gh release view "$DRAFT" >/dev/null 2>&1 && break; sleep 5; done
@@ -233,7 +269,7 @@ jobs:
       - name: Fetch the zips for the public release
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.public_release == 'true'
         run: |
-          gh release download patreon -p 'patreon*.zip' -p '20*.zip' -p '21*.zip' -p 'fonts.json*' -p 'mobs.json*'
+          gh release download patreon -p 'patreon*.zip' -p '20*.zip' -p '21*.zip' -p 'fonts.json*' -p 'mobs.json*' -p 'frame_bounds.json*' -p 'poses.json*'
           for file in $BEDROCK_FILES; do gh release download patreon -p "$file" -p "$file.sha1"; done
 
       - name: Rename files for public release
@@ -260,7 +296,7 @@ jobs:
           gh release create resourcepack --title Resourcepack --notes '' --latest
           bedrock=()
           for file in $BEDROCK_FILES; do bedrock+=("$file" "$file.sha1"); done
-          ls resourcepack*.zip resourcepack*.zip.sha1 fonts.json fonts.json.sha1 mobs.json mobs.json.sha1 "${bedrock[@]}" | xargs -P 8 -I{} gh release upload resourcepack {}
+          ls resourcepack*.zip resourcepack*.zip.sha1 fonts.json fonts.json.sha1 mobs.json mobs.json.sha1 frame_bounds.json frame_bounds.json.sha1 poses.json poses.json.sha1 "${bedrock[@]}" | xargs -P 8 -I{} gh release upload resourcepack {}
 
       - name: Update pack on server
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.public_release == 'true'

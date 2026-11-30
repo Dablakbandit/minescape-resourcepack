@@ -857,6 +857,64 @@ vec4 msCountTexture(vec4 texel) {
 """
 
 
+# MineScape posed NPCs' head items (posed_heads.py): the NPC's own (kind 2) and the copy a marker stand wears posed
+# (kind 1), told apart by their dye. Where the posed skin is traced (poses.py: the world, quad corners, a defined
+# pose) the copy shows and the NPC's own hides; anywhere else the other way round. Both are dyed white but for a few
+# low bits, which are taken off here.
+HEAD_VERTEX = """
+// MineScape posed NPCs' head items (.github/scripts/posed_heads.py): dye %(dye)s, kind 1 the copy a marker stand
+// wears where the posed head is, 2 the NPC's own. The copy's textures are dormant (alpha 0 to 3): msHead brings
+// them back in the fragment stage.
+%(tables)s%(corners)s
+"""
+HEAD_VERTEX_END = """
+    msHead = 0;
+    {
+        ivec3 mshDye = ivec3(round(Color.rgb * 255.0));
+        int mshKind = 255 - mshDye.r;
+        if ((mshKind == 1 || mshKind == 2) && mshDye.g >= 248 && mshDye.b >= 248) {
+            int mshPose = (255 - mshDye.g) << 3 | (255 - mshDye.b);
+            // as the entity shader traces the posed skin: in the world, with quad corners, a pose the tables define
+            bool mshPosed = ProjMat[2][3] != 0.0 && MSH_CORNERS && mshPose < MSH_NPOSE && MSH_DEFINED[mshPose] != 0;
+            if (mshKind == 2 ? mshPosed : !mshPosed) {
+                gl_Position = vec4(-2.0, -2.0, -2.0, 1.0);
+            } else {
+                vertexColor.rgb /= max(Color.rgb, vec3(0.5));
+                msHead = mshKind == 1 ? 1 : 0;
+            }
+        }
+    }
+"""
+HEAD_FRAGMENT = """
+// MineScape posed NPCs' head items: a dormant texel's alpha (0 to 3, posed_heads.py) back to 0 to 1
+vec4 msHeadTexture(vec4 texel) {
+    if (msHead != 1) {
+        return texel;
+    }
+    float a = floor(texel.a * 255.0 + 0.5);
+    return vec4(texel.rgb, min(a, %(levels)d.0) / %(levels)d.0);
+}
+
+"""
+
+
+def head_corners(form):
+    """MSH_CORNERS: whether this release's shaders know a quad's corner, as pose_corner() counts it for the skin."""
+    import poses
+    if poses.client(form)["corner"] == "vulkan":
+        return ("#if defined(VULKAN) && !defined(RENDERPEARL_INSTANCE_INDEX_INCLUDES_BASE_INSTANCE)\n#define MSH_CORNERS false\n"
+                "#else\n#define MSH_CORNERS true\n#endif\n")
+    return "#define MSH_CORNERS true\n"
+
+
+def head_tables():
+    import poses
+    spec = poses.load()
+    ids = {p["id"] for p in spec["poses"]}
+    n = max(ids) + 1
+    return "const int MSH_NPOSE = %d;\nconst int MSH_DEFINED[%d] = int[](%s);\n" % (n, n, ", ".join("1" if i in ids else "0" for i in range(n)))
+
+
 def patch_count(files, form):
     """The item shader with stack counts, or None if its anchors are not there."""
     sys.path.insert(0, os.path.dirname(__file__))
@@ -872,23 +930,26 @@ def patch_count(files, form):
     location = varying_location(vsh, fsh)
     layout = (lambda n: "") if location is None else (lambda n: "layout(location = %d) " % (location + n))
     glyphs, advances, blanks = count_icons.glyphs()
+    import posed_heads
     head, body = vsh.split(MAIN, 1)
-    declarations = layout(0) + "flat out int msCount;\n" + layout(1) + "out vec2 msLocal;\n"
+    declarations = layout(0) + "flat out int msCount;\n" + layout(1) + "out vec2 msLocal;\n" + layout(2) + "flat out int msHead;\n"
     if not re.search(r"uniform\s+sampler2D\s+Sampler0\s*;", vsh):
         declarations += "uniform sampler2D Sampler0;\n"
     declarations += "const vec2 MS_COUNT_FACE_SIZE = vec2(%d.0, %d.0);\n" % (count_icons.COUNT_FACE["width"], count_icons.COUNT_FACE["height"])
     declarations += COUNT_VERTEX % {"dye": count_icons.DYE, "red": count_icons.MARKER_RED,
                                     "green": count_icons.MARKER_GREEN, "blue": count_icons.MARKER_BLUE,
                                     "centred": count_icons.CENTRED}
+    declarations += HEAD_VERTEX % {"dye": posed_heads.DYE_TEXT, "tables": head_tables(), "corners": head_corners(form)}
     body = body.rstrip()
-    body = body[:-1].rstrip() + "\n" + COUNT_VERTEX_END % {"undyed": count_icons.UNDYED} + "}\n"
+    body = body[:-1].rstrip() + "\n" + COUNT_VERTEX_END % {"undyed": count_icons.UNDYED} + HEAD_VERTEX_END + "}\n"
     patched[vsh_name] = head + declarations + MAIN + body
     head, body = fsh.split(MAIN, 1)
-    declarations = layout(0) + "flat in int msCount;\n" + layout(1) + "in vec2 msLocal;\n"
+    declarations = layout(0) + "flat in int msCount;\n" + layout(1) + "in vec2 msLocal;\n" + layout(2) + "flat in int msHead;\n"
     declarations += COUNT_FRAGMENT % {"glyphs": ", ".join(glyphs), "advances": ", ".join(advances), "blanks": ", ".join(blanks),
                                       "width": count_icons.COUNT_FACE["width"], "height": count_icons.COUNT_FACE["height"],
                                       "left": count_icons.COUNT_FACE["left"], "top": count_icons.COUNT_FACE["top"]}
-    patched[fsh_name] = head + declarations + MAIN + body.replace(TEXTURE, "msCountTexture(" + TEXTURE + ")", 1)
+    declarations += HEAD_FRAGMENT % {"levels": posed_heads.DORMANT_LEVELS}
+    patched[fsh_name] = head + declarations + MAIN + body.replace(TEXTURE, "msHeadTexture(msCountTexture(" + TEXTURE + "))", 1)
     return patched
 
 
@@ -909,6 +970,247 @@ def patch_position_color(files, form):
     return patch_fill(files, form) or dict(files)
 
 
+# MineScape posed NPCs (poses.py): a player riding an invisible armour stand whose skin carries a pose's marker is
+# drawn in that pose, traced. Players are drawn with rendertype_entity_translucent up to 1.21.1 and with the entity
+# shader from 1.21.2, which every entity shares; there armour's programs (NO_OVERLAY, where the Stitch action weaves
+# the armour stitch into this copy) are left exactly as they were. The vertex stage keeps one face per part as a card
+# (poses.msp_vertex); the fragment stage traces the posed part through it (poses.msp_trace) and hands the rest of
+# the release's own fragment shader the texel, the colour lit by the hit face, the fog distances at the hit, and
+# writes the hit's depth. Entities are drawn in view space before 1.20.5 (IViewRotMat turns the world's axes into
+# it); in the world's axes from then.
+POSE_NAMES = ("entity", "rendertype_entity_translucent")
+POSE_GUARD = "#ifndef NO_OVERLAY"
+POSE_COLOURS = ("vertexColor", "vertexPerFaceColorBack", "vertexPerFaceColorFront")
+POSE_INCLUDES = ("light.glsl", "projection.glsl", "dynamictransforms.glsl")
+POSE_DROP = "vec4(-10.0, -10.0, -10.0, 1.0)"
+
+
+def pose_corner(form):
+    """(header lines after #version, the MSP_CORNER macro) for a release, by poses.client()'s corner."""
+    import poses
+    how = poses.client(form)["corner"]
+    if how == "vulkan":
+        # renderpearl's Vulkan GLSL: counted from the draw's base vertex where the device has draw parameters
+        return ("#extension GL_ARB_shader_draw_parameters : enable\n",
+                "#if defined(VULKAN) && defined(RENDERPEARL_INSTANCE_INDEX_INCLUDES_BASE_INSTANCE)\n"
+                "#define MSP_CORNER ((gl_VertexIndex - gl_BaseVertexARB) % 4)\n#elif defined(VULKAN)\n#define MSP_CORNER (-1)\n"
+                "#else\n#define MSP_CORNER (gl_VertexIndex % 4)\n#endif\n")
+    if how == "base_vertex":
+        return ("#extension GL_ARB_shader_draw_parameters : enable\n",
+                "#ifdef GL_ARB_shader_draw_parameters\n#define MSP_CORNER ((gl_VertexID - gl_BaseVertexARB) % 4)\n"
+                "#else\n#define MSP_CORNER (gl_VertexID % 4)\n#endif\n")
+    return "", "#define MSP_CORNER (gl_VertexID % 4)\n"
+
+
+def main_end(text):
+    """The index of main's closing brace."""
+    i = text.index(MAIN) + len(MAIN)
+    depth = 1
+    while depth:
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        i += 1
+    return i - 1
+
+
+def after_includes(text):
+    """Where declarations can go after the includes (and any #if around one) at the top."""
+    lines = text.split("\n")
+    last = 0
+    for i, line in enumerate(lines):
+        if re.match(r"\s*#(moj_import|include|version|extension)\b", line):
+            last = i + (1 if i + 1 < len(lines) and lines[i + 1].strip() == "#endif" else 0)
+    return len("\n".join(lines[:last + 1])) + 1
+
+
+def patch_pose(files, form):
+    """The entity shader with the posed NPCs' tracer, or None if its anchors are not there."""
+    sys.path.insert(0, os.path.dirname(__file__))
+    import poses
+    vsh_name = next(n for n in files if n.endswith(".vsh"))
+    fsh_name = next(n for n in files if n.endswith(".fsh"))
+    vsh, fsh = files[vsh_name], files[fsh_name]
+    if vsh.count(MAIN) != 1 or fsh.count(MAIN) != 1:
+        return None
+    for name in ("Position", "Normal", "UV0", "Color"):
+        if not re.search(r"\bin\s+\w+\s+%s\s*;" % name, vsh):
+            return None
+    sample = r"texture\(\s*Sampler0\s*,\s*texCoord0\s*\)"
+    if not re.search(sample, fsh) or not re.search(r"\bin\s+vec4\s+(vertexColor|vertexPerFaceColorFront)\s*;", fsh):
+        return None
+    c = poses.client(form)
+    if c["model_space"]:
+        w2s = "mat3(1.0)"
+    elif re.search(r"uniform\s+mat3\s+IViewRotMat\s*;", vsh):
+        w2s = "transpose(IViewRotMat)"
+    else:
+        return None
+    header, corner = pose_corner(form)
+    # from 1.21.2 armour is drawn with this shader too: the posed wearers' armour stitch (poses.py's armour_posed),
+    # woven in after this, draws only where these say the skin is traced
+    marks = pose_marks(form, "mat3(1.0)") if form >= ARMOUR_IN_ENTITY_FROM else ""
+    location = varying_location(vsh, fsh)
+    varyings = []
+    for i, (kind, name, flat) in enumerate((("vec4", "mspRay", False), ("vec3", "mspOrigin", False), ("vec4", "mspInfo", True))):
+        layout = "layout(location = %d) " % (location + i) if location is not None else ""
+        varyings.append((layout, "flat " if flat else "", kind, name))
+    include = poses.skin_glsl(form)
+
+    # the vertex shader: the card, or the vertex dropped
+    first, rest = vsh.split("\n", 1)
+    if not first.startswith("#version"):
+        return None
+    if c["corner"] == "vulkan":
+        first = "#version 450"
+    vsh = with_marks(first + "\n" + header + rest, marks)
+    declarations = "" if re.search(r"uniform\s+sampler2D\s+Sampler0\s*;", vsh) else "uniform sampler2D Sampler0;\n"
+    declarations += (POSE_GUARD + "\n" + corner + include
+                     + "".join("%s%sout %s %s;\n" % v for v in varyings) + "#endif\n\n")
+    at = vsh.index(MAIN)
+    vsh = vsh[:at] + declarations + vsh[at:]
+    end = main_end(vsh)
+    step = (POSE_GUARD + "\n    {\n        vec4 mspClip;\n"
+            "        int mspMode = msp_vertex(Sampler0, UV0, Position, Normal, MSP_CORNER, %s, ProjMat * ModelViewMat,\n"
+            "                                 ProjMat[2][3], mspClip, mspRay, mspOrigin, mspInfo);\n"
+            "        if (mspMode == 1) {\n            gl_Position = %s;\n        } else if (mspMode == 2) {\n"
+            "            gl_Position = mspClip;\n"
+            "            // the card's colour unlit: the fragment stage lights each hit by its own face\n"
+            "#ifdef PER_FACE_LIGHTING\n            vertexPerFaceColorBack = Color;\n            vertexPerFaceColorFront = Color;\n"
+            "#else\n            vertexColor = Color;\n#endif\n        }\n    }\n#endif\n") % (w2s, POSE_DROP)
+    vsh = vsh[:end] + step + vsh[end:]
+
+    # the fragment shader: the release's own, handed the traced texel, colour, fog distances and depth
+    distances = {}
+    for name in re.findall(r"\bout\s+float\s+(\w*[dD]istance)\s*;", vsh):
+        m = re.search(r"\b%s\s*=\s*([^;]+);" % name, vsh)
+        if not m or not re.search(r"\bin\s+float\s+%s\s*;" % name, fsh):
+            continue
+        distances[name] = re.sub(r"\bPosition\b", "mspHit", m.group(1).strip())
+    lines = []
+    for line in fsh.split("\n"):
+        if not re.search(r"\b(in|out|uniform)\s+\w+\s+\w+\s*;", line):
+            for name in POSE_COLOURS:
+                line = re.sub(r"\b%s\b" % name, "(mspPosed ? mspLit : %s)" % name, line)
+            for name in distances:
+                line = re.sub(r"\b%s\b" % name, "(mspPosed ? mspDist_%s : %s)" % (name, name), line)
+            line = re.sub(r"\bgl_FragCoord\.z\b", "(mspPosed ? mspDepth : gl_FragCoord.z)", line)
+            line = re.sub(sample, "msp_sample(texture(Sampler0, texCoord0))", line)
+        lines.append(line)
+    fsh = "\n".join(lines)
+    # what the fragment stage needs that only the vertex shader brought in: lighting, the matrices, the fog's shape
+    top = []
+    vlines = vsh.split("\n")
+    for i, line in enumerate(vlines):
+        m = re.match(r"\s*#(moj_import|include)\s*<(?:minecraft:)?([^>]+)>", line)
+        if not m or m.group(2) not in POSE_INCLUDES or re.search(r"<(minecraft:)?%s>" % re.escape(m.group(2)), fsh):
+            continue
+        if i + 1 < len(vlines) and vlines[i - 1].strip().startswith("#if") and vlines[i + 1].strip() == "#endif":
+            top += [vlines[i - 1], line, vlines[i + 1]]
+        else:
+            top.append(line)
+    for kind, name in re.findall(r"^\s*uniform\s+(?!sampler)(\w+)\s+(\w+)\s*;", vsh, re.M):
+        if not re.search(r"\buniform\s+\w+\s+%s\s*;" % name, fsh):
+            top.append("uniform %s %s;" % (kind, name))
+    top.append("#define MSP_FRAGMENT")
+    top.append(POSE_GUARD)
+    top.append(include + "".join("%s%sin %s %s;\n" % v for v in varyings) + "#endif")
+    top.append("bool mspPosed = false;\nvec4 mspTex = vec4(0.0);\nvec4 mspLit = vec4(1.0);\nfloat mspDepth = 0.0;")
+    top += ["float mspDist_%s = 0.0;" % name for name in distances]
+    top.append("vec4 msp_sample(vec4 texel) {\n    return mspPosed ? mspTex : texel;\n}\n")
+    at = after_includes(fsh)
+    fsh = fsh[:at] + "\n".join(top) + "\n" + fsh[at:]
+    fsh = with_marks(fsh, marks)
+    step = (POSE_GUARD + "\n    gl_FragDepth = gl_FragCoord.z;\n    if (mspInfo.x >= 0.0) {\n"
+            "        mat4 mspPm = ProjMat * ModelViewMat;\n        vec3 mspHit, mspN;\n        bool mspBack;\n"
+            "        float mspCut = 0.1;\n#ifdef ALPHA_CUTOUT\n        mspCut = max(ALPHA_CUTOUT, 0.004);\n#endif\n"
+            "        if (!msp_trace(Sampler0, mspRay, mspOrigin, msp_q(%s, mspInfo.yz), mspInfo, msp_eye(mspPm), mspCut,\n"
+            "                       mspHit, mspN, mspTex, mspBack)) {\n            discard;\n        }\n"
+            "        mspPosed = true;\n"
+            "#ifdef PER_FACE_LIGHTING\n"
+            "        vec2 mspL = minecraft_compute_light(Light0_Direction, Light1_Direction, mspN);\n"
+            "        mspLit = minecraft_mix_light_separate(mspBack ? -mspL : mspL, vertexPerFaceColorFront);\n"
+            "#elif defined(NO_CARDINAL_LIGHTING)\n        mspLit = vertexColor;\n"
+            "#else\n        mspLit = minecraft_mix_light(Light0_Direction, Light1_Direction, mspN, vertexColor);\n#endif\n"
+            % w2s
+            + "".join("        mspDist_%s = %s;\n" % (name, expr) for name, expr in distances.items())
+            + "        mspDepth = msp_depth(mspPm, mspHit, mspRay);\n        gl_FragDepth = mspDepth;\n    }\n#endif\n")
+    at = fsh.index(MAIN) + len(MAIN) + 1
+    fsh = fsh[:at] + step + fsh[at:]
+    patched = dict(files)
+    patched[vsh_name] = vsh
+    patched[fsh_name] = fsh
+    return patched
+
+
+def pose_split(form):
+    """What, besides its shader, a release's posed NPC patch depends on: where a rider sits (poses.client)."""
+    sys.path.insert(0, os.path.dirname(__file__))
+    import poses
+    return poses.client(form)["lift"]
+
+
+# Posed wearers' armour (poses.py's armour_posed stitch, which the Stitch action weaves into the armour's shaders) is
+# drawn only where the entity shader traces the posed skin: there these lines, ahead of the stitches, say so, with the
+# pack format (the rider's seat and pivots, poses.client()) and the world's axes into the vertex's space (view space
+# before 1.20.5). A shader pack's programs, where the skin isn't traced, never have them. To 1.21.1 armour has its own
+# shader, given here as the release's own with the lines added (and IViewRotMat in its fragment stage before
+# 1.20.5); from 1.21.2 the entity shader draws both (patch_pose adds them).
+ARMOUR_IN_ENTITY_FROM = 42
+POSE_ARMOUR_NAMES = ("rendertype_armor_cutout_no_cull",)
+
+
+def pose_marks(form, w2s):
+    return "#define MSP_POSE_FORM %d\n#define MSP_W2S %s\n" % (form, w2s)
+
+
+def with_marks(text, marks):
+    """The shader with marks after the #version and #extension lines it starts with."""
+    if not marks:
+        return text
+    lines = text.split("\n")
+    at = 0
+    while at < len(lines) and re.match(r"\s*#(version|extension)\b", lines[at]):
+        at += 1
+    return "\n".join(lines[:at] + [marks.rstrip("\n")] + lines[at:])
+
+
+def patch_pose_armour(files, form):
+    """The armour shader (to 1.21.1) with the posed wearers' marks, or None if it is not the shape expected."""
+    sys.path.insert(0, os.path.dirname(__file__))
+    import poses
+    vsh_name = next(n for n in files if n.endswith(".vsh"))
+    fsh_name = vsh_name[:-4] + ".fsh"
+    json_name = vsh_name[:-4] + ".json"
+    if fsh_name not in files or form >= ARMOUR_IN_ENTITY_FROM:
+        return None
+    vsh, fsh = files[vsh_name], files[fsh_name]
+    if vsh.count(MAIN) != 1 or fsh.count(MAIN) != 1:
+        return None
+    if poses.client(form)["model_space"]:
+        w2s = "mat3(1.0)"
+    else:
+        # (Minecraft sets it on any shader whose program lists it; the Stitch action's orientation reads it too)
+        w2s = "transpose(IViewRotMat)"
+        if not re.search(r"uniform\s+mat3\s+IViewRotMat\s*;", vsh):
+            vsh = vsh.replace(MAIN, "uniform mat3 IViewRotMat;\n\n" + MAIN, 1)
+        if not re.search(r"uniform\s+mat3\s+IViewRotMat\s*;", fsh):
+            fsh = fsh.replace(MAIN, "uniform mat3 IViewRotMat;\n\n" + MAIN, 1)
+    marks = pose_marks(form, w2s)
+    patched = dict(files)
+    for name, text in ((vsh_name, vsh), (fsh_name, fsh)):
+        if not text.startswith("#version"):
+            return None
+        patched[name] = with_marks(text, marks)
+    if w2s != "mat3(1.0)" and json_name in files:
+        program = json.loads(files[json_name])
+        uniforms = program.setdefault("uniforms", [])
+        if not any(u.get("name") == "IViewRotMat" for u in uniforms):
+            uniforms.append({"name": "IViewRotMat", "type": "matrix3x3", "count": 9, "values": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]})
+        patched[json_name] = json.dumps(program, indent=4) + "\n"
+    return patched
+
+
+SPLITS = {"pose": pose_split, "pose_armour": pose_split}
+
 TARGETS = [
     # (name, shader names, the files besides the vertex shader, patch, overlay directory prefix)
     ("text", NAMES, (".fsh", ".json"), patch, "shader_"),
@@ -916,6 +1218,8 @@ TARGETS = [
     ("count_cull", COUNT_CULL_NAMES, (".fsh", ".json"), patch_count, "shader_count_cull_"),
     ("fill", FILL_NAMES, (".fsh", ".json"), patch_fill, "shader_fill_"),
     ("position_color", POSITION_COLOR_NAMES, (".fsh", ".json"), patch_position_color, "shader_position_color_"),
+    ("pose", POSE_NAMES, (".fsh", ".json"), patch_pose, "shader_pose_"),
+    ("pose_armour", POSE_ARMOUR_NAMES, (".fsh", ".json"), patch_pose_armour, "shader_pose_armour_"),
 ]
 
 
@@ -1039,7 +1343,9 @@ def main():
         groups = []
         for version in releases:
             form, files = release_shader(version, names, suffix)
-            digest = hashlib.sha1(json.dumps(files, sort_keys=True).encode()).hexdigest()
+            # (a target whose patch changes with the release, not only its shader, groups by that too)
+            split = SPLITS.get(target)
+            digest = hashlib.sha1(json.dumps([files, split(form) if split else None], sort_keys=True).encode()).hexdigest()
             if groups and groups[-1]["digest"] == digest:
                 groups[-1]["last"] = form
             else:
@@ -1082,7 +1388,10 @@ def main():
     import armour_looks
     # and the animated mobs' tilted models (build_mobs.py)
     import build_mobs
-    for directory, first, final in [m[:3] for m in armour_looks.CIT_MATCH] + armour_looks.MODEL_OVERLAYS + build_mobs.OVERLAYS:
+    # and the models as drawn, for the clients that take their rotations (legacy_models.py)
+    import legacy_models
+    for directory, first, final in ([m[:3] for m in armour_looks.CIT_MATCH] + armour_looks.MODEL_OVERLAYS + build_mobs.OVERLAYS
+                                    + legacy_models.OVERLAYS):
         if directory:
             final = final or last
             entries.append({"formats": {"min_inclusive": first, "max_inclusive": final},

@@ -7,8 +7,13 @@ build_armour.py writes them on every build, the tables from armour/*.json:
     assets/minescape/stitches/armour.json        where the stitch applies, what it needs
     assets/minescape/stitches/armour.vert.glsl   the looks and shapes: ARMOUR_VERTEX on the stitch interface
     assets/minescape/stitches/armour.frag.glsl   the dye: ARMOUR_FRAGMENT on the stitch interface
+    assets/minescape/stitches/armour_posed.*     posed wearers' armour (layout 3), a second stitch after this one
+                                                 (poses.armour_posed_vertex() and armour_posed_fragment())
 
-Pure Python: the tables come from armour_looks.glsl(), as the armour shader's do.
+Pure Python: the tables come from armour_looks.glsl(), as the armour shader's do. A posed wearer's piece is left to
+armour_posed wherever the entity shader traces the posed skin (poses.armour_glsl()'s apo_posed); anywhere else (a
+shader pack, a screen's preview, no quad corners, a pose the tables don't define) this stitch draws it as ordinary
+worn armour, its tile and what it carries read from the dye's layout 3. TRACE is the model tracer both share.
 """
 import json, os
 
@@ -64,7 +69,8 @@ const float VANILLA[3] = float[](0.0, 1.0, 0.5);
 
 void narrow(int layer, vec2 uv, inout StitchVertex v) {
     vec2 p = uv * vec2(64.0, 32.0);
-    if (p.y < 19.5 || p.x > 56.5) {
+    // which way a side comes in is read from its corner: where the renderer can't number them, as drawn
+    if (p.y < 19.5 || p.x > 56.5 || v.corner < 0) {
         return;
     }
     bool maxU = v.corner == 0 || v.corner == 3;
@@ -96,7 +102,7 @@ const float FLARE_IN[4] = float[](0.0, 1.0, 0.75, 0.0);
 
 void hang(int shape, vec2 uv, inout StitchVertex v) {
     vec2 p = uv * vec2(64.0, 32.0);
-    if (p.x > 16.0 || p.y < 31.0) {
+    if (p.x > 16.0 || p.y < 31.0 || v.corner < 0) {
         return;
     }
     bool maxU = v.corner == 0 || v.corner == 3;
@@ -138,6 +144,7 @@ void torso(int shape, vec2 uv, inout StitchVertex v) {
         return;
     }
     if (v.corner < 2) {
+        // the top corners stay, and so does every corner where the renderer can't number them (-1)
         return;
     }
     vec3 side = normalize(cross(up, n)) * stitch_handedness();
@@ -147,10 +154,14 @@ void torso(int shape, vec2 uv, inout StitchVertex v) {
 
 // The item's tile from its dye, or 0 (the plain look) for leather MineScape doesn't define. Layout 1 is
 // worn armour's, with the gloves or amulet worn beside it in place of a count; layout 2 the same, its
-// wearer crouching (worn boots carry it for their cape).
+// wearer crouching (worn boots carry it for their cape); layout 3 a posed wearer's, its tile in eight bits
+// (poses.py).
 int item_tile(vec4 color) {
     ivec3 c = ivec3(round(color.rgb * 255.0));
     int dye = c.r << 16 | c.g << 8 | c.b;
+    if ((dye >> 22) == 3) {
+        return (dye >> 13) & 255;
+    }
     return dye != UNDYED && (dye >> 22) <= 2 ? (dye >> 13) & 511 : 0;
 }
 
@@ -165,10 +176,14 @@ int worn_layout(vec4 color) {
 
 // What worn armour's dye carries (its low twelve bits, the item's number, in layout 1): a chestplate's
 // gloves (layer 1), a pair of leggings' amulet (layer 2), by its place in their table; -1 for none or one
-// without a look.
+// without a look. A posed wearer's (layout 3) carries the place itself, in its low eight bits (255 none).
 int worn_index(int layer, vec4 color) {
     ivec3 c = ivec3(round(color.rgb * 255.0));
     int dye = c.r << 16 | c.g << 8 | c.b;
+    if ((dye >> 22) == 3) {
+        int index = dye & 255;
+        return index < (layer == 1 ? MS_GLOVES_COUNT : MS_AMULET_COUNT) ? index : -1;
+    }
     if (worn_layout(color) == 0) {
         return -1;
     }
@@ -196,10 +211,15 @@ int worn_tile(int layer, vec4 color) {
 }
 
 // The cape carried in worn boots' dye (layout 1, armour_looks.capes()): its place in MS_CAPE_NUMBER,
-// which is its column in the boots' table past MS_CAPE_COLUMN, else -1.
+// which is its column in the boots' table past MS_CAPE_COLUMN, else -1. A posed wearer's (layout 3) carries
+// the place itself.
 int cape_index(vec4 color) {
     ivec3 c = ivec3(round(color.rgb * 255.0));
     int dye = c.r << 16 | c.g << 8 | c.b;
+    if ((dye >> 22) == 3) {
+        int index = dye & 255;
+        return index < MS_CAPE_COUNT ? index : -1;
+    }
     if (worn_layout(color) == 0) {
         return -1;
     }
@@ -639,6 +659,11 @@ void stitch_vertex(inout StitchVertex v) {
     rt_info = ivec4(0);
     vec4 marker = stitch_texel_fetch(ivec2(stitch_texture_size().x - 1, 0));
     int code = int(round(marker.a * 255.0));
+    // a posed wearer's piece (layout 3) where the entity shader traces the posed skin: the armour_posed stitch draws it
+    // (poses.py), from the vertex as Minecraft gave it, and this stitch's texel function passes its texels through
+    if (code >= 1 && code <= 5 && code != 3 && marker.r > 0.99 && marker.b > 0.99 && apo_posed(v.color, v.corner) >= 0) {
+        return;
+    }
     if ((code == 4 || code == 5) && marker.r > 0.99 && marker.b > 0.99) {
 #ifdef STITCH_HAS_QUAD_CORNERS
         model_layer(code == 5, v);
@@ -754,11 +779,7 @@ void stitch_vertex(inout StitchVertex v) {
 }
 """
 
-FRAGMENT = """// MineScape armour looks: the vertex function's dye, kept off texels marked in their alpha as their
-// own colour (254) and lightened for trims (253). An item's own tile (tint alpha 0.5) has every texel
-// all but clear for shader packs to drop: here they are whole.
-
-// A model's texel (armour_models.py), all but clear in its colour code: alpha 1 dyed, 2 its own
+TRACE = """// A model's texel (armour_models.py), all but clear in its colour code: alpha 1 dyed, 2 its own
 // colour, 3 a light shade, 0 clear.
 vec4 model_texel(vec4 texel, float light) {
     int code = int(round(texel.a * 255.0));
@@ -772,26 +793,12 @@ vec3 decode_point(vec4 t) {
     return (round(t.rgb * 255.0) - 128.0) / 4.0;
 }
 
-// Where the eye is in the position space (eye_position): off its origin while the view bobs (Minecraft moves
-// it in the projection), so every ray, card and pull is measured from here; the origin where the renderer
-// doesn't say.
-vec3 eye_at() {
-#ifdef STITCH_HAS_EYE_POSITION
-    return stitch_eye_position();
-#else
-    return vec3(0.0);
-#endif
-}
-
 // the most cubes a traced part has, a cube's texels, and where a part's header row lists its cubes
 // (armour_models.most_cubes(), CUBE, HEADER_CUBES)
 const int MAX_CUBES = %(max_cubes)d;
 const int CUBE_TEXELS = %(cube)d;
 const int HEADER_CUBES = %(header_cubes)d;
-// as armour.vert.glsl's: how far out from the body an amulet sits, and how much nearer the eye its model is
-// drawn on top, in pixels
-const float AMULET_OUT = %(amulet_out)s;
-const float AMULET_PULL = 2.25;
+const vec4 NO_CLIP = vec4(0.0, 0.0, 0.0, 1.0);
 
 int read24(vec4 t) {
     ivec3 b = ivec3(round(t.rgb * 255.0));
@@ -842,8 +849,9 @@ vec2 face_texel(ivec2 cube, int face, vec3 q) {
 // The ray against one cube: where it goes in, and where it comes out of it (by the cube's back
 // faces, seen through a clear texel of the front), if nearer than h and drawn there. Its flags and box
 // are read from the part's header row (head); the rest of its texels only once the ray meets the box.
-// look is the cube's own record in its look's, index on (records from faces, rows down).
-void trace_cube(ivec2 head, int index, int first, int look, int faces, int width, int shift, vec3 origin, vec3 dir, vec3 inv, inout Hit h) {
+// look is the cube's own record in its look's, index on (records from faces, rows down). A hit is kept only on
+// clip's side of its plane, dot(clip.xyz, p) <= clip.w (p on the ray, origin's space): (0, 0, 0, 1) keeps all.
+void trace_cube(ivec2 head, int index, int first, int look, int faces, int width, int shift, vec3 origin, vec3 dir, vec3 inv, vec4 clip, inout Hit h) {
     vec4 flags = stitch_texel_fetch(head);
     vec3 lo = decode_point(stitch_texel_fetch(head + ivec2(1, 0)));
     vec3 hi = decode_point(stitch_texel_fetch(head + ivec2(2, 0)));
@@ -894,7 +902,7 @@ void trace_cube(ivec2 head, int index, int first, int look, int faces, int width
     int cut = int(round(flags.b * 255.0));
     for (int k = 0; k < 2; k++) {
         float at = k == 0 ? enter : leave;
-        if (at <= 0.0 || at >= h.best) {
+        if (at <= 0.0 || at >= h.best || dot(clip.xyz, origin + dir * at) > clip.w) {
             continue;
         }
         vec3 ends = k == 0 ? near : far;
@@ -923,78 +931,9 @@ void trace_cube(ivec2 head, int index, int first, int look, int faces, int width
     }
 }
 
-// The tracer (armour.vert.glsl, trace_card): the model under this pixel of the card, or clear.
-vec4 trace(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
-    // the limb's transform m (model pixels to the position space, a rotation and a scale s) maps the
-    // card's steps across the screen in the part's space onto its steps in the position space: two
-    // directions from the screen's x and y, the third their cross
-    vec3 nl = cross(dlx, dly);
-    vec3 np = cross(dpx, dpy);
-    float ln = length(nl);
-    if (ln < 1e-12) {
-        return vec4(0.0);
-    }
-    float s = sqrt(length(np) / ln);
-    mat3 m = mat3(dpx, dpy, np / s) * inverse(mat3(dlx, dly, nl));
-    vec3 t = rt_orig - m * rt_local;
-    mat3 mi = transpose(m) / (s * s);
-    // the eye is at the position space's origin
-    vec3 eyeP = eye_at();
-    vec3 origin = mi * (eyeP - t);
-    vec3 dir = mi * (f.position - eyeP);
-
-    int row = rt_info.y;
-    vec3 inv = 1.0 / dir;
-    vec3 t0 = (decode_point(stitch_texel_fetch(ivec2(3, row))) - origin) * inv;
-    vec3 t1 = (decode_point(stitch_texel_fetch(ivec2(4, row))) - origin) * inv;
-    vec3 near = min(t0, t1);
-    vec3 far = max(t0, t1);
-    if (max(max(near.x, near.y), near.z) > min(min(far.x, far.y), far.z) || min(min(far.x, far.y), far.z) <= 0.0) {
-        return vec4(0.0);
-    }
-    // every cube of the part, each read where its texels start (a power of two wide: a shift)
-    ivec2 size = stitch_texture_size();
-    int first = read24(stitch_texel_fetch(ivec2(size.x - 3, 0)));
-    int shift = int(round(log2(float(size.x))));
-    int start = read24(stitch_texel_fetch(ivec2(8, row)));
-    int cubes = min(int(round(stitch_texel_fetch(ivec2(0, row)).r * 255.0)), MAX_CUBES);
-    // the look's records follow its shape's cubes from the shape's first (the row's texel 12)
-    int look = rt_info.w - read24(stitch_texel_fetch(ivec2(12, row)));
-    int faces = read24(stitch_texel_fetch(ivec2(size.x - 4, 0)));
-    Hit h = Hit(1e30, ivec2(0), -1, vec3(0.0), vec3(0.0));
-    for (int c = 0; c < MAX_CUBES; c++) {
-        if (c < cubes) {
-            trace_cube(ivec2(HEADER_CUBES + 3 * c, row), start + c, first, look, faces, size.x, shift, origin, dir, inv, h);
-        }
-    }
-    if (h.face < 0) {
-        return vec4(0.0);
-    }
-    vec3 n = normalize(m * h.normal);
-    vec3 hitPos = m * (origin + dir * h.best) + t;
-    vec3 eye = normalize(eyeP - hitPos);
-    if (dot(n, eye) < 0.0) {
-        n = -n;
-    }
-#ifdef STITCH_HAS_FRAGMENT_DEPTH
-    // an amulet's (kind 6) nearer the eye along its line, over a chestplate's model that stands out from
-    // the chest: by AMULET_PULL pixels where it hangs in front of the body (its part's front is z -2) and
-    // is seen from the front, less as the eye goes round, none from the side or behind, where the
-    // chestplate covers it as it would
-    float d = length(hitPos - eyeP);
-    float pull = 0.0;
-    if (rt_info.x == 6 && (origin + dir * h.best).z < -2.0) {
-        pull = AMULET_PULL * 0.9375 / 16.0 * clamp(dot(eye, normalize(m * vec3(0.0, 0.0, -1.0))), 0.0, 1.0);
-    }
-    stitch_set_depth(eyeP + (hitPos - eyeP) * max(d - pull, d * 0.5) / max(d, 1e-4));
-#endif
-    // lit towards the eye
-    return model_texel(stitch_texel_fetch(ivec2(face_texel(h.cube, h.face, h.q))), 0.55 + 0.45 * max(dot(n, eye), 0.0));
-}
-
 // One part's cubes against a ray (trace()'s loop, for a row of its own): its box first. look is where
 // the look's records start (rt_info.w).
-void trace_row(int row, int look, vec3 origin, vec3 dir, inout Hit h) {
+void trace_row(int row, int look, vec3 origin, vec3 dir, vec4 clip, inout Hit h) {
     vec3 inv = 1.0 / dir;
     vec3 t0 = (decode_point(stitch_texel_fetch(ivec2(3, row))) - origin) * inv;
     vec3 t1 = (decode_point(stitch_texel_fetch(ivec2(4, row))) - origin) * inv;
@@ -1012,7 +951,7 @@ void trace_row(int row, int look, vec3 origin, vec3 dir, inout Hit h) {
     int faces = read24(stitch_texel_fetch(ivec2(size.x - 4, 0)));
     for (int c = 0; c < MAX_CUBES; c++) {
         if (c < cubes) {
-            trace_cube(ivec2(HEADER_CUBES + 3 * c, row), start + c, first, own, faces, size.x, shift, origin, dir, inv, h);
+            trace_cube(ivec2(HEADER_CUBES + 3 * c, row), start + c, first, own, faces, size.x, shift, origin, dir, inv, clip, h);
         }
     }
 }
@@ -1032,14 +971,6 @@ const float CAPE_BREEZE_SECONDS = 3.0;
 const float CAPE_FLAP = 0.25;
 const float CAPE_FLAP_WALK = 0.35;
 const float CAPE_FLAP_SECONDS = 1.6;
-
-// Minecraft's crouch (HumanoidModel): the body leans forward about x by CROUCH_LEAN from its pivot, put
-// down CROUCH_BODY, and the legs' pivots go back to CROUCH_LEG (the right leg's), from STANDING_LEG, in
-// the model's pixels (y down, front -z). Older releases put the legs 0.2 lower, which is left out.
-const float CROUCH_LEAN = 0.5;
-const vec3 CROUCH_BODY = vec3(0.0, 3.2, 0.0);
-const vec3 CROUCH_LEG = vec3(-1.9, 12.0, 4.0);
-const vec3 STANDING_LEG = vec3(-1.9, 12.0, 0.0);
 
 // p turned about x by a, y towards z
 vec3 turn_x(vec3 p, float a) {
@@ -1090,6 +1021,105 @@ vec4 animated_texel(Hit h, int look) {
     vec4 b = stitch_texel_fetch(ivec2(at + vec2(float(next % grid), float(next / grid)) * frame));
     return vec4(mix(a.rgb, b.rgb, fract(now)), a.a);
 }
+
+"""
+
+FRAGMENT = """// MineScape armour looks: the vertex function's dye, kept off texels marked in their alpha as their
+// own colour (254) and lightened for trims (253). An item's own tile (tint alpha 0.5) has every texel
+// all but clear for shader packs to drop: here they are whole.
+
+%(trace)s// Where the eye is in the position space (eye_position): off its origin while the view bobs (Minecraft moves
+// it in the projection), so every ray, card and pull is measured from here; the origin where the renderer
+// doesn't say.
+vec3 eye_at() {
+#ifdef STITCH_HAS_EYE_POSITION
+    return stitch_eye_position();
+#else
+    return vec3(0.0);
+#endif
+}
+
+// as armour.vert.glsl's: how far out from the body an amulet sits, and how much nearer the eye its model is
+// drawn on top, in pixels
+const float AMULET_OUT = %(amulet_out)s;
+const float AMULET_PULL = 2.25;
+
+// The tracer (armour.vert.glsl, trace_card): the model under this pixel of the card, or clear.
+vec4 trace(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
+    // the limb's transform m (model pixels to the position space, a rotation and a scale s) maps the
+    // card's steps across the screen in the part's space onto its steps in the position space: two
+    // directions from the screen's x and y, the third their cross
+    vec3 nl = cross(dlx, dly);
+    vec3 np = cross(dpx, dpy);
+    float ln = length(nl);
+    if (ln < 1e-12) {
+        return vec4(0.0);
+    }
+    float s = sqrt(length(np) / ln);
+    mat3 m = mat3(dpx, dpy, np / s) * inverse(mat3(dlx, dly, nl));
+    vec3 t = rt_orig - m * rt_local;
+    mat3 mi = transpose(m) / (s * s);
+    // the eye is at the position space's origin
+    vec3 eyeP = eye_at();
+    vec3 origin = mi * (eyeP - t);
+    vec3 dir = mi * (f.position - eyeP);
+
+    int row = rt_info.y;
+    vec3 inv = 1.0 / dir;
+    vec3 t0 = (decode_point(stitch_texel_fetch(ivec2(3, row))) - origin) * inv;
+    vec3 t1 = (decode_point(stitch_texel_fetch(ivec2(4, row))) - origin) * inv;
+    vec3 near = min(t0, t1);
+    vec3 far = max(t0, t1);
+    if (max(max(near.x, near.y), near.z) > min(min(far.x, far.y), far.z) || min(min(far.x, far.y), far.z) <= 0.0) {
+        return vec4(0.0);
+    }
+    // every cube of the part, each read where its texels start (a power of two wide: a shift)
+    ivec2 size = stitch_texture_size();
+    int first = read24(stitch_texel_fetch(ivec2(size.x - 3, 0)));
+    int shift = int(round(log2(float(size.x))));
+    int start = read24(stitch_texel_fetch(ivec2(8, row)));
+    int cubes = min(int(round(stitch_texel_fetch(ivec2(0, row)).r * 255.0)), MAX_CUBES);
+    // the look's records follow its shape's cubes from the shape's first (the row's texel 12)
+    int look = rt_info.w - read24(stitch_texel_fetch(ivec2(12, row)));
+    int faces = read24(stitch_texel_fetch(ivec2(size.x - 4, 0)));
+    Hit h = Hit(1e30, ivec2(0), -1, vec3(0.0), vec3(0.0));
+    for (int c = 0; c < MAX_CUBES; c++) {
+        if (c < cubes) {
+            trace_cube(ivec2(HEADER_CUBES + 3 * c, row), start + c, first, look, faces, size.x, shift, origin, dir, inv, NO_CLIP, h);
+        }
+    }
+    if (h.face < 0) {
+        return vec4(0.0);
+    }
+    vec3 n = normalize(m * h.normal);
+    vec3 hitPos = m * (origin + dir * h.best) + t;
+    vec3 eye = normalize(eyeP - hitPos);
+    if (dot(n, eye) < 0.0) {
+        n = -n;
+    }
+#ifdef STITCH_HAS_FRAGMENT_DEPTH
+    // an amulet's (kind 6) nearer the eye along its line, over a chestplate's model that stands out from
+    // the chest: by AMULET_PULL pixels where it hangs in front of the body (its part's front is z -2) and
+    // is seen from the front, less as the eye goes round, none from the side or behind, where the
+    // chestplate covers it as it would
+    float d = length(hitPos - eyeP);
+    float pull = 0.0;
+    if (rt_info.x == 6 && (origin + dir * h.best).z < -2.0) {
+        pull = AMULET_PULL * 0.9375 / 16.0 * clamp(dot(eye, normalize(m * vec3(0.0, 0.0, -1.0))), 0.0, 1.0);
+    }
+    stitch_set_depth(eyeP + (hitPos - eyeP) * max(d - pull, d * 0.5) / max(d, 1e-4));
+#endif
+    // lit towards the eye
+    return model_texel(stitch_texel_fetch(ivec2(face_texel(h.cube, h.face, h.q))), 0.55 + 0.45 * max(dot(n, eye), 0.0));
+}
+
+// Minecraft's crouch (HumanoidModel): the body leans forward about x by CROUCH_LEAN from its pivot, put
+// down CROUCH_BODY, and the legs' pivots go back to CROUCH_LEG (the right leg's), from STANDING_LEG, in
+// the model's pixels (y down, front -z). Older releases put the legs 0.2 lower, which is left out.
+const float CROUCH_LEAN = 0.5;
+const vec3 CROUCH_BODY = vec3(0.0, 3.2, 0.0);
+const vec3 CROUCH_LEG = vec3(-1.9, 12.0, 4.0);
+const vec3 STANDING_LEG = vec3(-1.9, 12.0, 0.0);
 
 // A cape (rt_info kind 7), traced from the right leg's card. A walking leg turns about its own x, which is
 // the body's too, and the body stands up (rt_info z, the world's up): the leg's turn from it is found and
@@ -1164,7 +1194,7 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
                 dk = turn_y(d, -a);
             }
             float before = h.best;
-            trace_row(row + k, rt_info.w, ok, dk, h);
+            trace_row(row + k, rt_info.w, ok, dk, NO_CLIP, h);
             if (h.best < before) {
                 hitKind = kind;
             }
@@ -1275,23 +1305,55 @@ DEFINITION = {
     "passes": ["main", "shadow"],
 }
 
+# Posed wearers' armour (layout 3, poses.py): its own stitch, after this one, with no varyings of its own (what a
+# card's fragments need rides in its texture coordinate, poses.ARMOUR_POSED_FRAGMENT), so a program's varying
+# locations stay as they were. Main pass only: it draws only where Minecraft's own entity shader traces the posed skin.
+POSED_DEFINITION = {
+    "format": 1,
+    "targets": ["armor"],
+    "vertex": "minescape:stitches/armour_posed.vert.glsl",
+    "fragment": "minescape:stitches/armour_posed.frag.glsl",
+    "uniforms": ["game_time"],
+    "requires": ["vertex_corner", "texture_size", "orientation"],
+    "uses": ["fragment_position", "fragment_depth", "eye_position"],
+    "passes": ["main"],
+    "order": 1,
+}
+
+
+def fill(text, modelled=None):
+    """A stitch's GLSL with the tables' sizes and the looks' constants in."""
+    import armour_models
+    return (text.replace("%(max_cubes)d", str(armour_models.most_cubes())).replace("%(header_cubes)d", str(armour_models.HEADER_CUBES))
+            .replace("%(cube)d", str(armour_models.CUBE)).replace("%(amulet_out)s", repr(float(armour_models.AMULET_OUT)))
+            .replace("%(undyed)d", str(0xA06540))
+            .replace("%(tile_w)d", str(armour_looks.SHEET_TILE[0])).replace("%(tile_h)d", str(armour_looks.SHEET_TILE[1]))
+            .replace("%(look_w)d", str(armour_looks.TILE[0])).replace("%(look_h)d", str(armour_looks.TILE[1]))
+            .replace("%(top)d", str(armour_looks.SHEET_TOP)))
+
 
 def write(root, modelled=None):
-    """The stitch's three files into the pack folder at root; modelled, the item tiles with a model by
-    piece (armour_models.build())."""
+    """Both stitches' files into the pack folder at root (armour.* and armour_posed.*); modelled, the item tiles with
+    a model by piece (armour_models.build())."""
     out = os.path.join(root, "assets", "minescape", "stitches")
     os.makedirs(out, exist_ok=True)
     import armour_models
-    vertex = VERTEX.replace("%(tables)s", armour_looks.glsl() + armour_models.glsl(modelled or {"chest": set(), "boots": set(), "legs": set()}))
-    vertex = vertex.replace("%(undyed)d", str(0xA06540)).replace("%(amulet_out)s", repr(float(armour_models.AMULET_OUT)))
-    vertex = (vertex.replace("%(tile_w)d", str(armour_looks.SHEET_TILE[0])).replace("%(tile_h)d", str(armour_looks.SHEET_TILE[1]))
-              .replace("%(look_w)d", str(armour_looks.TILE[0])).replace("%(look_h)d", str(armour_looks.TILE[1]))
-              .replace("%(top)d", str(armour_looks.SHEET_TOP)))
-    with open(os.path.join(out, "armour.vert.glsl"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(vertex)
-    with open(os.path.join(out, "armour.frag.glsl"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(FRAGMENT.replace("%(max_cubes)d", str(armour_models.most_cubes())).replace("%(header_cubes)d", str(armour_models.HEADER_CUBES)).replace("%(cube)d", str(armour_models.CUBE)).replace("%(amulet_out)s", repr(float(armour_models.AMULET_OUT)))
-                .replace("%(tile_w)d", str(armour_looks.SHEET_TILE[0])).replace("%(tile_h)d", str(armour_looks.SHEET_TILE[1])))
-    with open(os.path.join(out, "armour.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(DEFINITION, f, indent=2)
-        f.write("\n")
+    import poses
+    vertex = fill(VERTEX.replace("%(tables)s", armour_looks.glsl() + armour_models.glsl(modelled or {"chest": set(), "boots": set(), "legs": set()})
+                                 + poses.armour_glsl()))
+    files = {
+        "armour.vert.glsl": vertex,
+        "armour.frag.glsl": fill(FRAGMENT.replace("%(trace)s", TRACE)),
+        "armour_posed.vert.glsl": fill(poses.armour_posed_vertex()),
+        "armour_posed.frag.glsl": fill(poses.armour_posed_fragment(TRACE)),
+    }
+    for name, text in files.items():
+        if len(text.encode("utf-8")) > 65536:
+            raise ValueError("%s: %d bytes, past a stitch file's 64 KiB" % (name, len(text.encode("utf-8"))))
+        with open(os.path.join(out, name), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    for name, definition in (("armour.json", DEFINITION), ("armour_posed.json", POSED_DEFINITION)):
+        with open(os.path.join(out, name), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(definition, f, indent=2)
+            f.write("\n")
+    return files

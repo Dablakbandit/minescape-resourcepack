@@ -1,0 +1,57 @@
+{
+  "marker_version": 2,
+  "poses": [
+    {
+      "id": 0,
+      "name": "seated",
+      "description": "sitting on the ground, legs out in front, arms folded, head tilted and turned",
+      "parts": {
+        "head": {"rotation": [12, 15, 0], "offset": [0, 10, 0]},
+        "body": {"rotation": [0, 0, 0], "offset": [0, 10, 0]},
+        "right_arm": {"rotation": [-95, -52, 0], "offset": [1, 12, -1]},
+        "left_arm": {"rotation": [-85, 52, 0], "offset": [-1, 11, -1]},
+        "right_leg": {"rotation": [-90, -36, 0], "offset": [0, 10, -1]},
+        "left_leg": {"rotation": [-90, 36, 0], "offset": [0, 9, 1]}
+      }
+    },
+    {
+      "id": 1,
+      "name": "kneeling",
+      "description": "kneeling upright, shins flat behind, right arm raised, left arm out to the side, looking up",
+      "parts": {
+        "head": {"rotation": [-20, 0, 0], "offset": [0, 4, 0]},
+        "body": {"rotation": [0, 0, 0], "offset": [0, 4, 0]},
+        "right_arm": {"rotation": [-160, 0, -18], "offset": [0, 4, 0], "bend": -20},
+        "left_arm": {"rotation": [0, 0, -75], "offset": [0, 4, 0], "twist": 90, "bend": -25},
+        "right_leg": {"rotation": [0, 0, 0], "offset": [0, 4, 0], "bend": 90},
+        "left_leg": {"rotation": [0, 0, 0], "offset": [0, 4, 0], "bend": 90}
+      }
+    },
+    {
+      "id": 2,
+      "name": "chair",
+      "description": "sitting at the front edge of a seat half a block high (a stair or slab): thighs sloping down to the knees, shins upright, feet on the floor, hands at the hips, head bowed, as the seated H.A.M. Members",
+      "parts": {
+        "head": {"rotation": [30, 0, 0], "offset": [0, 3.5, 0]},
+        "body": {"rotation": [0, 0, 0], "offset": [0, 3.5, 0]},
+        "right_arm": {"rotation": [-4, 0, 6], "offset": [0, 3.5, 0], "bend": -22},
+        "left_arm": {"rotation": [-4, 0, -6], "offset": [0, 3.5, 0], "bend": -22},
+        "right_leg": {"rotation": [-48, 3, 0], "offset": [0, 2, -2.5], "bend": 48},
+        "left_leg": {"rotation": [-48, -3, 0], "offset": [0, 2, -2.5], "bend": 48}
+      }
+    },
+    {
+      "id": 3,
+      "name": "cross_legged",
+      "description": "sitting on the ground, knees wide, shins folded in front with the feet together, hands resting on the knees, head bowed, as the seated H.A.M. Members",
+      "parts": {
+        "head": {"rotation": [25, 0, 0], "offset": [0, 10, 0]},
+        "body": {"rotation": [0, 0, 0], "offset": [0, 10, 0]},
+        "right_arm": {"rotation": [12, 0, 10], "offset": [0, 10, 0], "bend": -78},
+        "left_arm": {"rotation": [12, 0, -10], "offset": [0, 10, 0], "bend": -78},
+        "right_leg": {"rotation": [-90, 50, 0], "offset": [0, 10, 0], "twist": 90, "bend": 135},
+        "left_leg": {"rotation": [-90, -50, 0], "offset": [0, 10, 0], "twist": -90, "bend": 135}
+      }
+    }
+  ]
+}

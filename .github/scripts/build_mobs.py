@@ -50,7 +50,8 @@ A mob may take its model's textures from other PNGs ("textures": {"<texture name
 mobs/textures/>"}), so one model and its animations can be several mobs in different colours.
 
 Written (git-ignored): assets/ms/textures/item/mobs/<name>.png, assets/ms/models/mobs/animated/<name>.json and the
-tilted copy in mobs_26_3/ (an overlay build_shaders.py lists in pack.mcmeta), and
+tilted copy in mobs_26_3/ (an overlay build_shaders.py lists in pack.mcmeta); a mob's model for a screen,
+assets/ms/models/mobs/animated_gui/<name>.json, and the texture that keeps a screen redrawing it (SCREEN_MODELS); and
 run/mobs.json, which the release publishes for the plugin: each mob's custom model data, its clips (id and ticks
 played) and a hitbox fitted to the model, in blocks about the stand's feet.
 """
@@ -100,6 +101,15 @@ MIN_FACE = 4
 TILT = (-26.5650, 24.0956, 39.2316)
 TILTED_OVERLAY = "mobs_26_3"
 TILTED = os.path.join(ROOT, TILTED_OVERLAY, "assets", "ms", "models", "mobs", "animated")
+# A screen draws a mob by this model instead (count_icons.py's 1.21.4+ item definition, by display context): its own
+# model, untilted on 26.3 too (no overlay replaces it), and one face more, of SCREEN_CLOCK. From 1.21.6 a screen draws
+# an item into its atlas of items once and shows that copy from then on, unless one of its textures is animated: this
+# one is, two clear frames, so the screen draws the mob again every frame and its clip plays. On 26.3 the mobs stitch
+# poses a screen's draw of it from the screen's known turn (mobs.vert.glsl's slotDraw).
+SCREEN_MODELS = os.path.join(ROOT, "assets", "ms", "models", "mobs", "animated_gui")
+SCREEN_CLOCK = "screen_clock"
+# a screen turns a mob's icon by this (the gui display's rotation, x y z degrees); mobs.vert.glsl's GUI_TURN is the same
+GUI_TURN = [30, 45, 0]
 # the overlays this writes, for build_shaders.py to list: directory, first pack format, last (None: the newest)
 OVERLAYS = [(TILTED_OVERLAY, 97, None)]
 MAX_CLIPS = 30
@@ -146,6 +156,9 @@ def quaternion(m):
 def split(m):
     """A 3x3 rotation times a uniform scale, as (rotation, scale)."""
     s = float(np.cbrt(abs(np.linalg.det(m))))
+    if s < 1e-6:
+        # scaled to nothing (a bone a clip makes vanish): no turn left to keep, and dividing by it would be NaN
+        return np.eye(3), 0.0
     return m / s, s
 
 
@@ -159,6 +172,7 @@ class Sprite:
         self.bones = bones
         self.bottom = 0    # the lowest row a face uses, which the records must stay under
         self.display_scale = 1.0
+        self.gui_display = None  # a screen's display of it (scale, translation x and y in pixels), for the stitch
 
     def visible(self, x, y, rgba):
         self.img.putpixel((x, y), rgba)
@@ -250,6 +264,13 @@ class Sprite:
         # the head display's scale (in 4096ths), for a vertex that can't measure its face as drawn
         se = int(round(self.display_scale * 4096))
         self.img.putpixel((4, h), (se >> 16, (se >> 8) & 255, se & 255, MARK))
+        # a screen's display (on 26.3 the stitch poses a menu slot's draw from it): its scale in 4096ths, its translation
+        # across and up in 65536ths of a pixel from -128
+        if self.gui_display is not None:
+            g, tx, ty = self.gui_display
+            for x, e in ((5, int(round(g * 4096))), (6, int(round((tx + 128) * 65536))), (7, int(round((ty + 128) * 65536)))):
+                assert 0 <= e < 1 << 24, (x, e)
+                self.img.putpixel((x, h), (e >> 16, (e >> 8) & 255, e & 255, MARK))
         self.img.putpixel((self.size - 1, h), (*MAGIC, MARK))
         return self.img
 
@@ -290,13 +311,16 @@ def rect_corners(face, f, t, uv, rotation, transform=None):
     return [tuple(at[(lo_u, lo_v)]), tuple(at[(hi_u, lo_v)]), tuple(at[(hi_u, hi_v)]), tuple(at[(lo_u, hi_v)])]
 
 
+OPPOSITE = {"north": "south", "south": "north", "east": "west", "west": "east", "up": "down", "down": "up"}
+
+
 # ---- how the model shows as an item -----------------------------------------------------------------------------
 
 # Each place an item is drawn, but on the stand's head: its turn (degrees, x y z as Minecraft applies them), how many
 # pixels its whole model fits in, and where its middle goes (pixels). A screen's icon three-quarters on, as the old
 # models' were; side on in an item frame.
 DISPLAYS = {
-    "gui": ([30, 45, 0], 15.0, [0, 0, 0]),
+    "gui": (GUI_TURN, 15.0, [0, 0, 0]),
     "fixed": ([0, 90, 0], 14.0, [0, 0, 0]),
     "ground": ([0, 0, 0], 8.0, [0, 4, 0]),
     "thirdperson_righthand": ([0, 90, 0], 9.0, [0, 3, 1]),
@@ -524,6 +548,29 @@ def build(mob):
         shift = np.array([8 - f * (lo[0] + hi[0]) / 2, -15.5 - f * lo[1], 8 - f * (lo[2] + hi[2]) / 2])
     A = affine(np.eye(3) * f, shift)
     A_inv = np.linalg.inv(A)
+    # Every frame plays the bones' own rest rotations too, so the model as drawn can stand elsewhere than its cubes
+    # (a scorpion's root bone turns it round near its tail, which then stood over the stand). Each frame is moved
+    # across by the same amount, so the middle of the model at rest, as drawn, is over the stand; its height stays.
+    centring = np.eye(4)
+    if not anchored:
+        rest = {}
+        for uid in bones:
+            g = groups[uid]
+            pivot = np.array(g.get("origin", [0, 0, 0]), float)
+            local = affine(np.eye(3), pivot) @ affine(euler_zyx(g.get("rotation", [0, 0, 0])), np.zeros(3)) @ affine(np.eye(3), -pivot)
+            rest[uid] = (rest[parent[uid]] @ local) if parent[uid] else local
+        posed = []
+        for uid, e in elements.items():
+            o = np.array(e.get("origin", [0, 0, 0]), float)
+            r = e.get("rotation", [0, 0, 0])
+            turn = euler_zyx(r) if any(abs(a) > 1e-6 for a in r) else np.eye(3)
+            for x in (e["from"][0], e["to"][0]):
+                for y in (e["from"][1], e["to"][1]):
+                    for z in (e["from"][2], e["to"][2]):
+                        p = turn @ (np.array([x, y, z], float) - o) + o
+                        posed.append(f * (rest[owner[uid]] @ np.append(p, 1.0))[:3] + shift)
+        plo, phi = np.min(posed, axis=0), np.max(posed, axis=0)
+        centring = affine(np.eye(3), np.array([8 - (plo[0] + phi[0]) / 2, 0.0, 8 - (plo[2] + phi[2]) / 2]))
 
     def java(p):
         return f * np.array(p, float) + shift
@@ -556,14 +603,14 @@ def build(mob):
         q = turns[other].T @ (p - o) + o
         return all(min(e["from"][i], e["to"][i]) - 1e-4 <= q[i] <= max(e["from"][i], e["to"][i]) + 1e-4 for i in range(3))
 
-    def hidden(uid, face):
+    def hidden(uid, face, inward=False):
         e = elements[uid]
         others = [u for u in elements if u != uid and owner[u] == owner[uid]]
         if not others:
             return False
         o = np.array(e["origin"], float)
         corners = [turns[uid] @ (np.array(c, float) - o) + o for c in face_corners(face, e["from"], e["to"])]
-        out = turns[uid] @ np.array(normals[face], float) * 0.02
+        out = turns[uid] @ np.array(normals[face], float) * (-0.02 if inward else 0.02)
         for a in np.linspace(0.02, 0.98, 7):
             for b in np.linspace(0.02, 0.98, 7):
                 p = (corners[0] * (1 - a) + corners[3] * a) * (1 - b) + (corners[1] * (1 - a) + corners[2] * a) * b + out
@@ -578,16 +625,32 @@ def build(mob):
                 continue
             src, per = texture_of(fd["texture"])
             u0, v0, u1, v1 = (round(c * per) for c in fd["uv"])
-            if u0 == u1 or v0 == v1:
-                continue
+            # a face whose uv is a point, or under a texel of a small texture (a solid colour), draws the texel
+            # there, as Blockbench does: at least one texel each way, inside the texture
+            if u0 == u1:
+                u0 = min(u0, src.width - 1)
+                u1 = u0 + 1
+            if v0 == v1:
+                v0 = min(v0, src.height - 1)
+                v1 = v0 + 1
             if hidden(uid, face):
                 culled += 1
                 continue
-            faces.append((uid, face, fd, (u0, v0, u1, v1), src))
+            faces.append((uid, face, fd, (u0, v0, u1, v1), src, False))
+        # A cube with a face left out, where no other cube of its bone covers the gap, is open, and Blockbench draws
+        # faces from both sides: through the gap its other faces show from inside (a dragon's mouth as it opens).
+        # Minecraft draws a face from its front only, so each of an open cube's faces also gets a copy facing in, on
+        # the same plane with the same texels. (Most left-out faces are against another cube: those stay as they are.)
+        if any((fd.get("texture") is None or not fd.get("uv")) and not hidden(uid, face) for face, fd in e["faces"].items()):
+            for (fuid, face, fd, uv, src, _) in [f for f in faces if f[0] == uid and not f[5]]:
+                if hidden(uid, face, inward=True):
+                    culled += 1
+                    continue
+                faces.append((uid, face, fd, uv, src, True))
 
     # each face's own copy of its texels (at least 2 x 2, for its four corners to carry its number), edge to edge
     # on shelves, tallest first, in the smallest sprite they and the records fit
-    sizes = [(max(MIN_FACE, abs(u1 - u0)), max(MIN_FACE, abs(v1 - v0))) for _, _, _, (u0, v0, u1, v1), _ in faces]
+    sizes = [(max(MIN_FACE, abs(u1 - u0)), max(MIN_FACE, abs(v1 - v0))) for _, _, _, (u0, v0, u1, v1), _, _ in faces]
     lengths = {}
     for _, anim, end in clips:
         lengths[anim] = max(1, round(float(animations[anim]["length"]) * 20)) + (0 if end == LOOP else 1)
@@ -610,7 +673,8 @@ def build(mob):
     sprite = Sprite(size, len(bones))
 
     by_element = {}
-    for i, (uid, face, fd, (u0, v0, u1, v1), src) in enumerate(faces):
+    geometry = {}
+    for i, (uid, face, fd, (u0, v0, u1, v1), src, inward) in enumerate(faces):
         e = elements[uid]
         px, py = place[i]
         w, h = sizes[i]
@@ -618,7 +682,10 @@ def build(mob):
         sw, sh = abs(u1 - u0), abs(v1 - v0)
         for yy in range(h):
             for xx in range(w):
-                sprite.visible(px + xx, py + yy, src.getpixel((su + xx * sw // w, sv + yy * sh // h)))
+                # a face's uv may run past its texture's edge (Blockbench allows it): the nearest texel there
+                tx = min(max(su + xx * sw // w, 0), src.width - 1)
+                ty = min(max(sv + yy * sh // h, 0), src.height - 1)
+                sprite.visible(px + xx, py + yy, src.getpixel((tx, ty)))
         # the same corners of the copy, flipped as the face was
         nu0, nu1 = (px, px + w) if u0 < u1 else (px + w, px)
         nv0, nv1 = (py, py + h) if v0 < v1 else (py + h, py)
@@ -629,11 +696,29 @@ def build(mob):
             origin = java(e["origin"])
             m = euler_zyx(r)
             turn = lambda p, m=m, o=origin: m @ (p - o) + o
-        corners = rect_corners(face, java(e["from"]), java(e["to"]), (nu0, nv0, nu1, nv1), rotation, turn)
-        middle = (java(e["from"]) + java(e["to"])) / 2
-        tilted = rect_corners(face, java(e["from"]), java(e["to"]), (nu0, nv0, nu1, nv1), rotation,
-                              lambda p, o=middle: TILT_M @ (p - o) + o)
+        lo_j, hi_j = java(e["from"]), java(e["to"])
+        corners = rect_corners(face, lo_j, hi_j, (nu0, nv0, nu1, nv1), rotation, turn)
         outward = (euler_zyx(r) if any(abs(a) > 1e-6 for a in r) else np.eye(3)) @ np.array(normals[face], float)
+        side = face
+        if inward:
+            # a flat element on the face's plane, facing the other way, its uv laid so each texel stays where it was
+            axis = {"east": 0, "west": 0, "up": 1, "down": 1, "south": 2, "north": 2}[face]
+            plane = (hi_j if face in ("east", "up", "south") else lo_j)[axis]
+            lo_j, hi_j = lo_j.copy(), hi_j.copy()
+            lo_j[axis] = hi_j[axis] = plane
+            side = OPPOSITE[face]
+            want = [np.array(v) for v in corners]
+            for (a0, b0, a1, b1) in ((nu0, nv0, nu1, nv1), (nu1, nv0, nu0, nv1), (nu0, nv1, nu1, nv0), (nu1, nv1, nu0, nv0)):
+                hit = next((rot for rot in (0, 90, 180, 270)
+                            if all(np.allclose(np.array(x), y, atol=1e-6) for x, y in zip(rect_corners(side, lo_j, hi_j, (a0, b0, a1, b1), rot, turn), want))), None)
+                if hit is not None:
+                    nu0, nv0, nu1, nv1, rotation = a0, b0, a1, b1, hit
+                    break
+            else:
+                raise ModelError("%s: no uv lays a face's inside copy on it" % name)
+            outward = -outward
+        middle = (lo_j + hi_j) / 2
+        tilted = rect_corners(side, lo_j, hi_j, (nu0, nv0, nu1, nv1), rotation, lambda p, o=middle: TILT_M @ (p - o) + o)
         c = [np.array(v) for v in corners]
         flip = float(np.cross(c[1] - c[0], c[3] - c[0]) @ outward) < 0
         sprite.face(index[owner[uid]], (px, py, px + w, py + h), corners, tilted, flip)
@@ -644,11 +729,14 @@ def build(mob):
         out = {"uv": [round(c * s, 6) for c in (iu0, iv0, iu1, iv1)], "texture": "#skin", "tintindex": 0}
         if rotation:
             out["rotation"] = rotation
-        by_element.setdefault(uid, {})[face] = out
+        key = (uid, face) if inward else uid
+        geometry[key] = (uid, lo_j, hi_j)
+        by_element.setdefault(key, {})[side] = out
     model_elements = []
-    for uid, fs in by_element.items():
+    for key, fs in by_element.items():
+        uid, lo_j, hi_j = geometry[key]
         e = elements[uid]
-        el = {"from": [round(v, 4) for v in java(e["from"])], "to": [round(v, 4) for v in java(e["to"])], "faces": fs}
+        el = {"from": [round(float(v), 4) for v in lo_j], "to": [round(float(v), 4) for v in hi_j], "faces": fs}
         r = e.get("rotation", [0, 0, 0])
         nz = [(a, v) for a, v in zip("xyz", r) if abs(v) > 1e-6]
         if nz:
@@ -657,6 +745,7 @@ def build(mob):
         model_elements.append(el)
 
     # the clips, a frame a tick
+    played_frames = {}
     for cid, anim, end in clips:
         a = animations[anim]
         animators = {an.get("name"): an.get("keyframes", []) for an in a.get("animators", {}).values() if an.get("type") == "bone"}
@@ -674,18 +763,19 @@ def build(mob):
                 pivot = np.array(g["origin"], float)
                 local = affine(np.eye(3), pivot + pos) @ affine(euler_zyx(rot) @ np.diag(scl), np.zeros(3)) @ affine(np.eye(3), -pivot)
                 world[uid] = (world[parent[uid]] @ local) if parent[uid] else local
-            frames.append([((A @ world[uid] @ A_inv)[:3, :3], (A @ world[uid] @ A_inv)[:3, 3]) for uid in bones])
+            frames.append([((centring @ A @ world[uid] @ A_inv)[:3, :3], (centring @ A @ world[uid] @ A_inv)[:3, 3]) for uid in bones])
             # a keyframe's offset is kept to within 64 Java units of where the bone rests (the sprite's encoding)
             for uid, (_, offset) in zip(bones, frames[-1]):
                 if np.max(np.abs(offset)) >= 63.9:
                     raise ModelError("%s: animation %s at %.2f s takes bone %s %.0f units from where it rests; at most %.0f here"
                                      % (name, anim, t, groups[uid]["name"], np.max(np.abs(offset)) / f, 63.9 / f))
         assert sprite.clip(frames, end) == cid
+        played_frames[anim] = frames
 
     tilted_elements = []
-    for el, uid in zip(model_elements, by_element):
-        e = elements[uid]
-        middle = (java(e["from"]) + java(e["to"])) / 2
+    for el, key in zip(model_elements, by_element):
+        _, lo_j, hi_j = geometry[key]
+        middle = (lo_j + hi_j) / 2
         t = dict(el)
         t["rotation"] = {"origin": [round(float(v), 4) for v in middle], "x": TILT[0], "y": TILT[1], "z": TILT[2]}
         tilted_elements.append(t)
@@ -703,14 +793,30 @@ def build(mob):
     else:
         scale = float(mob.get("scale", 1))
     assert 0 < scale <= 4, "%s: a display scale is at most 4" % name
+    # how far the model stands above the ground at rest as drawn, in blocks, to bring it down by (measured in game:
+    # a model's bones rarely put its feet exactly at its origin); a translation unit on the head is HEAD_ITEM blocks
+    drop = float(mob.get("drop", 0))
     sprite.display_scale = scale
+    # A screen shows a mob playing its idle (else its walking), as the bestiary and the pets menu dye it, never its
+    # cubes as built: those stand without the bones' own rest rotations, elsewhere than the mob as drawn (the scorpions
+    # by their tails, a rat beside its middle). Its icon is fitted to the box that clip's frames sweep, so it stays
+    # whole and in the middle of the slot as it plays. A prop's clips are emotes it is never shown playing in a screen.
+    icon_box = (box_lo, box_hi)
+    icon_clip = next((a for a in ("idle", "walking") if a in played_frames), None)
+    if icon_clip and not anchored:
+        swept = [m @ np.array(c, float) + t for frame in played_frames[icon_clip]
+                 for bone, _, corners, _, _ in sprite.faces for m, t in [frame[bone]] for c in corners]
+        icon_box = (np.min(swept, axis=0), np.max(swept, axis=0))
+    gui = fitted(*icon_box, *DISPLAYS["gui"])
+    sprite.gui_display = (gui["scale"][0], gui["translation"][0], gui["translation"][1])
     os.makedirs(TEXTURES, exist_ok=True)
     sprite.write().save(os.path.join(TEXTURES, name + ".png"))
     model = {"textures": {"skin": "ms:item/mobs/" + name, "particle": "ms:item/mobs/" + name},
              "elements": model_elements,
-             # on the stand's head, facing its front (the model faces +z), feet on the ground; anywhere else fitted
-             "display": dict({place: fitted(box_lo, box_hi, *d) for place, d in DISPLAYS.items()},
-                             head={"rotation": [0, 180, 0], "translation": [0, round(GROUND - scale * (ground - 8), 2), 0],
+             # on the stand's head, facing its front (the model faces +z), feet on the ground; anywhere else fitted, a
+             # screen's icon to the model as its idle plays it
+             "display": dict({place: gui if place == "gui" else fitted(box_lo, box_hi, *d) for place, d in DISPLAYS.items()},
+                             head={"rotation": [0, 180, 0], "translation": [0, round(GROUND - scale * (ground - 8) - drop / HEAD_ITEM, 2), 0],
                                    "scale": [scale] * 3})}
     os.makedirs(MODELS, exist_ok=True)
     with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:
@@ -718,6 +824,15 @@ def build(mob):
     os.makedirs(TILTED, exist_ok=True)
     with open(os.path.join(TILTED, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(dict(model, elements=tilted_elements), fh, separators=(",", ":"))
+    if icon_clip and not anchored:
+        # its own model and one face of the clock, a speck in its middle the screen never shows (the clock is clear)
+        clock = {"from": [8, 8, 8], "to": [8.01, 8.01, 8.01],
+                 "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#clock"}}}
+        screen = dict(model, textures=dict(model["textures"], clock="ms:item/mobs/" + SCREEN_CLOCK),
+                      elements=model_elements + [clock])
+        os.makedirs(SCREEN_MODELS, exist_ok=True)
+        with open(os.path.join(SCREEN_MODELS, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(screen, fh, separators=(",", ":"))
     # a hitbox about the stand's feet, in blocks, which the plugin turns with the mob: the model's height, and most
     # of its width and length at rest (players click its body more than the tips of its wings and tail)
     block = HEAD_ITEM * scale
@@ -739,6 +854,11 @@ def main():
     global TILT_M
     TILT_M = euler_zyx(TILT)
     published, failed = {}, []
+    # the screen models' clock: two clear frames, a tick each (SCREEN_MODELS)
+    os.makedirs(TEXTURES, exist_ok=True)
+    Image.new("RGBA", (4, 8), (0, 0, 0, 0)).save(os.path.join(TEXTURES, SCREEN_CLOCK + ".png"))
+    with open(os.path.join(TEXTURES, SCREEN_CLOCK + ".png.mcmeta"), "w", encoding="utf-8", newline="\n") as fh:
+        json.dump({"animation": {"frametime": 1}}, fh)
     for mob in definitions():
         try:
             published[mob["name"]] = build(mob)
