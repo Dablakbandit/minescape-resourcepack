@@ -56,6 +56,12 @@ jobs:
         # the mobs stitch plays; count_icons.py lists them on leather horse armour.
         run: python .github/scripts/build_mobs.py
 
+      - name: Posed NPCs' head items
+        # Each head item's two copies for a posed NPC (posed_heads.py): its own, every face tinted, and a marker
+        # stand's, posed with the head; count_icons.py lists them on leather horse armour. Before legacy_models.py,
+        # which takes their elements as any model's.
+        run: python .github/scripts/posed_heads.py
+
       - name: Models for clients before 1.21.11
         # A model whose elements turn in ways older clients reject (any angle, or about x, y and z at once, as
         # Blockbench writes for 1.21.11) is drawn as the missing model there: each such model as drawn goes to
@@ -104,6 +110,13 @@ jobs:
         # text with; the full pack's, which the low one's fonts are the same as.
         if: matrix.set == 'full'
         run: python .github/scripts/font_sizes.py run/fonts.json
+
+      - name: Posed NPCs
+        # The poses (armour/poses.json: their ids, which a posed NPC's skin marker and armour dye carry), the
+        # marker and the dye's layout, and the order of the gloves', amulets' and capes' tables the dye indexes
+        # (poses.py), for the plugin.
+        if: matrix.set == 'full'
+        run: python .github/scripts/poses.py run/poses.json
 
       - name: Item frame model reach
         # How far each item's model reaches from an item frame holding it, for the plugin's culling of
@@ -173,7 +186,8 @@ jobs:
 
       - name: Upload to the run's draft release
         # the zips with their SHA1s, side by side; the full pack's job also brings run/noted.txt, and the
-        # font sizes and animated mobs (build_mobs.py: their clips and hitboxes, for the plugin)
+        # font sizes, animated mobs (build_mobs.py: their clips and hitboxes, for the plugin) and posed NPCs' poses
+        # and tables (poses.py)
         run: |
           for file in *.zip; do
             sha1sum "$file" | cut -d ' ' -f 1 > "$file.sha1"
@@ -183,7 +197,8 @@ jobs:
             sha1sum run/fonts.json | cut -d ' ' -f 1 > run/fonts.json.sha1
             sha1sum run/mobs.json | cut -d ' ' -f 1 > run/mobs.json.sha1
             sha1sum run/frame_bounds.json | cut -d ' ' -f 1 > run/frame_bounds.json.sha1
-            files+=(run/noted.txt run/fonts.json run/fonts.json.sha1 run/mobs.json run/mobs.json.sha1 run/frame_bounds.json run/frame_bounds.json.sha1)
+            sha1sum run/poses.json | cut -d ' ' -f 1 > run/poses.json.sha1
+            files+=(run/noted.txt run/fonts.json run/fonts.json.sha1 run/mobs.json run/mobs.json.sha1 run/frame_bounds.json run/frame_bounds.json.sha1 run/poses.json run/poses.json.sha1)
           fi
           # the full pack's job made the draft as it began; wait for it no more than five minutes
           for i in $(seq 60); do gh release view "$DRAFT" >/dev/null 2>&1 && break; sleep 5; done
@@ -254,7 +269,7 @@ jobs:
       - name: Fetch the zips for the public release
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.public_release == 'true'
         run: |
-          gh release download patreon -p 'patreon*.zip' -p '20*.zip' -p '21*.zip' -p 'fonts.json*' -p 'mobs.json*' -p 'frame_bounds.json*'
+          gh release download patreon -p 'patreon*.zip' -p '20*.zip' -p '21*.zip' -p 'fonts.json*' -p 'mobs.json*' -p 'frame_bounds.json*' -p 'poses.json*'
           for file in $BEDROCK_FILES; do gh release download patreon -p "$file" -p "$file.sha1"; done
 
       - name: Rename files for public release
@@ -281,7 +296,7 @@ jobs:
           gh release create resourcepack --title Resourcepack --notes '' --latest
           bedrock=()
           for file in $BEDROCK_FILES; do bedrock+=("$file" "$file.sha1"); done
-          ls resourcepack*.zip resourcepack*.zip.sha1 fonts.json fonts.json.sha1 mobs.json mobs.json.sha1 frame_bounds.json frame_bounds.json.sha1 "${bedrock[@]}" | xargs -P 8 -I{} gh release upload resourcepack {}
+          ls resourcepack*.zip resourcepack*.zip.sha1 fonts.json fonts.json.sha1 mobs.json mobs.json.sha1 frame_bounds.json frame_bounds.json.sha1 poses.json poses.json.sha1 "${bedrock[@]}" | xargs -P 8 -I{} gh release upload resourcepack {}
 
       - name: Update pack on server
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.public_release == 'true'

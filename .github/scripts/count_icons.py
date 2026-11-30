@@ -65,6 +65,8 @@ SOURCE = os.path.join(MODELS, ITEM + ".json")
 SOURCES = os.path.join(CACHE, "count_sources.json")
 # The animated mobs' entry in SOURCES (build_mobs.py): leather horse armour too, by custom model data
 MOBS = "animated_mobs"
+# Posed NPCs' head items' copies (posed_heads.py): leather horse armour too, by custom model data
+HEADS = "posed_heads"
 # Leather armour, each piece on its own material, defined in armour/<piece>.json (armour_looks.py)
 ARMOUR = {"chest": "leather_chestplate", "legs": "leather_leggings", "boots": "leather_boots"}
 
@@ -483,6 +485,17 @@ def animated_mobs():
     return mobs
 
 
+def posed_heads():
+    """Posed NPCs' head items' copies by custom model data (posed_heads.py, which writes them)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import posed_heads as heads
+    copies = heads.overrides()
+    for ref in copies.values():
+        if not os.path.exists(model_path(ref)):
+            raise SystemExit("%s isn't built: run posed_heads.py first" % ref)
+    return copies
+
+
 def build():
     shutil.rmtree(COUNT_MODELS, ignore_errors=True)
     shutil.rmtree(os.path.dirname(texture_path("item/custom/count/armour/x")), ignore_errors=True)
@@ -502,9 +515,13 @@ def build():
     # the animated mobs (build_mobs.py), above every item's number: their own models, no count, the dye theirs
     mobs = animated_mobs()
     overrides += [{"predicate": {"custom_model_data": n}, "model": ref} for n, ref in sorted(mobs.items())]
+    # posed NPCs' head items (posed_heads.py), above the mobs: their own models, no count, the dye theirs
+    heads = posed_heads()
+    overrides += [{"predicate": {"custom_model_data": n}, "model": ref} for n, ref in sorted(heads.items())]
     write_json(os.path.join(MODELS, ITEM + ".json"), dict(item, overrides=overrides))
     sources[ITEM] = {str(n): r for n, r in numbers.items()}
     sources[MOBS] = {str(n): r for n, r in mobs.items()}
+    sources[HEADS] = {str(n): r for n, r in heads.items()}
     print("%s: %d items and %d noted, %d as flat copies with a count, %d 3D with a centred count"
           % (ITEM, sum(1 for n in numbers if n > 0), sum(1 for n in numbers if n < 0), flat, centred))
 
@@ -533,6 +550,7 @@ def items():
     models from before."""
     sources = read_json(SOURCES)
     mobs = sources.pop(MOBS, {})
+    heads = sources.pop(HEADS, {})
     for material, numbers in sources.items():
         entries = []
         for number, ref in sorted(numbers.items(), key=lambda e: int(e[0])):
@@ -555,6 +573,10 @@ def items():
                              "cases": [{"when": "gui", "model": {"type": "minecraft:model", "model": screen, "tints": tints}}],
                              "fallback": model}
                 entries.append({"threshold": int(number), "model": model})
+            # a posed NPC's head item's copy (posed_heads.py): its model alone, its dye on every face
+            for number, ref in sorted(heads.items(), key=lambda e: int(e[0])):
+                entries.append({"threshold": int(number), "model": {"type": "minecraft:model", "model": ref,
+                                                                    "tints": [{"type": "minecraft:dye", "default": -1}]}})
         path = os.path.join(ITEMS, material + ".json")
         if material == ITEM:
             fallback = {"type": "minecraft:model", "model": "minecraft:item/" + ITEM,
