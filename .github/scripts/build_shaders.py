@@ -996,8 +996,16 @@ def pose_corner(form):
                 "#define MSP_CORNER ((gl_VertexIndex - gl_BaseVertexARB) % 4)\n#elif defined(VULKAN)\n#define MSP_CORNER (-1)\n"
                 "#else\n#define MSP_CORNER (gl_VertexIndex % 4)\n#endif\n")
     if how == "base_vertex":
+        # 26.2's Vulkan backend compiles this GLSL 330 as Vulkan GLSL: gl_VertexID is gl_VertexIndex there, which
+        # counts the base vertex in, and glslang declares gl_BaseVertexARB only from GLSL 440. The backend requires
+        # the device's shaderDrawParameters, so the SPIR-V BaseVertex built-in (4424, capability DrawParameters
+        # 4427) is declared directly, once per shader under SPIRV_BASE_VERTEX (the Stitch compiler's name for it too).
         return ("#extension GL_ARB_shader_draw_parameters : enable\n",
-                "#ifdef GL_ARB_shader_draw_parameters\n#define MSP_CORNER ((gl_VertexID - gl_BaseVertexARB) % 4)\n"
+                "#if defined(VULKAN)\n#ifndef SPIRV_BASE_VERTEX\n#extension GL_EXT_spirv_intrinsics : enable\n"
+                "spirv_decorate(capabilities = [4427], 11, 4424) in int msp_base_vertex;\n"
+                "#define SPIRV_BASE_VERTEX msp_base_vertex\n#endif\n"
+                "#define MSP_CORNER ((gl_VertexIndex - SPIRV_BASE_VERTEX) % 4)\n"
+                "#elif defined(GL_ARB_shader_draw_parameters)\n#define MSP_CORNER ((gl_VertexID - gl_BaseVertexARB) % 4)\n"
                 "#else\n#define MSP_CORNER (gl_VertexID % 4)\n#endif\n")
     return "", "#define MSP_CORNER (gl_VertexID % 4)\n"
 
