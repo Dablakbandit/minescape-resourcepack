@@ -1,11 +1,13 @@
 // MineScape's animated mobs (.github/scripts/build_mobs.py, mobs/animated.json): a mob is an item on an
-// armour stand's head whose texture is a sprite carrying its animations, S x S (256, 512 or 1024), wherever the
-// atlas put it: the faces from the top, the 2 x 2 block at each of a face's corners saying in its low bits which face
-// it is, how big the sprite is and where in it that corner sits; a header in the bottom row (the magic at both ends,
-// where the clips and keyframes start, the bone count, the head display's scale); the records up from it. Each vertex
-// finds the sprite from its own uv, works out how the model was turned and scaled where it is drawn, and poses its
-// bone as the clip the item's dye names has it at this tick. Anything else drawn with these shaders has no magic where
-// its corners say and is left as it is.
+// armour stand's head whose texture is a sprite carrying its animations, S x S (a multiple of 64 up to 1024), wherever
+// the atlas put it: from the top each face's 4 x 4 id block, the 2 x 2 block at each of its corners saying in its low
+// bits which face it is, how big the sprite is and where in it that corner sits, and the texels the faces draw, each
+// set once however many faces draw it; a header in the bottom row (the magic at both ends, where the clips and
+// keyframes start, the bone count, the head display's scale); the records up from it. A face's model uv covers its id
+// block: each vertex finds the sprite from its own uv, points its uv at the face's texels (always, so a face draws
+// them still or posed), works out how the model was turned and scaled where it is drawn, and poses its bone as the
+// clip the item's dye names has it at this tick. Anything else drawn with these shaders has no magic where its corners
+// say and is left as it is.
 //
 // How the model was turned: where the program can share a quad's corners (subgroup shuffles), from two edges of the
 // face at rest and as drawn. Where it can't (26.3: its OpenGL backend can't take shuffles), a mob stands upright and
@@ -15,8 +17,10 @@
 // there isn't upright: its turn is the screen's own, which is known (slotDraw).
 
 const int MARK = 254;
-const ivec3 MAGIC = ivec3(77, 66, 51);
-const int FACE_TEXELS = 20;
+const ivec3 MAGIC = ivec3(77, 66, 52);
+const int FACE_TEXELS = 28;
+// a face record's uvs of its texels are in this many parts of a texel
+const float CONTENT_UNIT = 16384.0;
 const int KEY_TEXELS = 5;
 const int LOOP = 1;
 const int ONCE = 2;
@@ -55,8 +59,9 @@ int number(ivec4 t) {
 // The face a vertex is a corner of, from its own uv: an eighth of a texel in from its face's edges, so its texel is
 // the face's corner texel and the side of it the uv sits says which corner. The 2 x 2 block in from that corner holds
 // in the low 3 bits of its red, green and blue (9 bits each: the corner's own, the one beside it, the one under or
-// over it, the one across) the face's number (12 bits), the sprite's size (2) and the corner texel's own place in the
-// sprite (10 across, 10 down); with that the sprite's top left in the atlas. False where it isn't a mob's.
+// over it, the one across) the face's number (12 bits), the sprite's size (4: 64 * (code + 1)) and the corner texel's
+// own place in the sprite (10 across, 10 down); with that the sprite's top left in the atlas. False where it isn't a
+// mob's.
 bool faceAt(vec2 uv, ivec2 atlas, out int face, out int size, out ivec2 origin, out ivec2 local) {
     face = 0;
     size = 0;
@@ -81,11 +86,10 @@ bool faceAt(vec2 uv, ivec2 atlas, out int face, out int size, out ivec2 origin, 
     }
     int low = bits[0] | (bits[1] << 9) | (bits[2] << 18);
     face = low & 4095;
-    int sizeCode = (low >> 12) & 3;
-    size = 256 << sizeCode;
-    local = ivec2((low >> 14) & 1023, ((low >> 24) | (bits[3] << 3)) & 1023);
+    size = 64 * (((low >> 12) & 15) + 1);
+    local = ivec2((low >> 16) & 1023, ((low >> 26) | (bits[3] << 1)) & 1023);
     origin = p - local;
-    return sizeCode < 3 && all(greaterThanEqual(origin, ivec2(0))) && all(lessThanEqual(origin + size, atlas))
+    return all(greaterThanEqual(origin, ivec2(0))) && all(lessThanEqual(origin + size, atlas))
         && magic(origin + ivec2(0, size - 1)) && magic(origin + ivec2(size - 1));
 }
 
@@ -110,6 +114,12 @@ vec3 restAt(ivec2 origin, int size, int face, int k, bool tilted) {
     ivec4 a = record(origin, size, at);
     ivec4 b = record(origin, size, at + 1);
     return vec3(a.r * 256 + a.g, a.b * 256 + b.r, b.g * 256 + b.b) / 512.0 - 32.0;
+}
+
+// Where the face's texels are (in the sprite, in texels) at one of its id block's corners.
+vec2 texelsAt(ivec2 origin, int size, int face, int k) {
+    int at = face * FACE_TEXELS + 20 + 2 * k;
+    return vec2(number(record(origin, size, at)), number(record(origin, size, at + 1))) / CONTENT_UNIT;
 }
 
 vec4 keyRotation(ivec2 origin, int size, int at) {
@@ -250,6 +260,8 @@ void stitch_vertex(inout StitchVertex v) {
     bool moving = fading || posing(origin, size, clips, clip, since);
     int at = face * FACE_TEXELS;
     int k = cornerOf(origin, size, face, local);
+    // the face draws its texels, not its id block (the quad's corners, shared above, are its uvs as Minecraft gave them)
+    v.uv = (vec2(origin) + texelsAt(origin, size, face, k)) / vec2(atlas);
     vec3 rest = restAt(origin, size, face, k, false);
     mat3 turn;
     float scale;
