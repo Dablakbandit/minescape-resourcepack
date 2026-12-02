@@ -5,8 +5,9 @@ on:
       - master
 
 # A pull request into master is checked the way main.yml builds the pack, up to the zips: its files read,
-# then the armour, mobs, count icons and shaders build. The run keeps one comment on the pull request up
-# to date with what passed and what didn't, and fails if anything did, so a break shows before the merge.
+# then the armour, mobs, posed heads, older clients' models, count icons and shaders build. The run keeps
+# one comment on the pull request up to date with what passed and what didn't, and fails if anything did,
+# so a break shows before the merge.
 permissions:
   contents: read
   pull-requests: write
@@ -50,9 +51,22 @@ jobs:
         continue-on-error: true
         run: set -o pipefail; python .github/scripts/build_mobs.py 2>&1 | tee "$LOGS/mobs.log"
 
+      - name: Posed NPCs' head items
+        # as main.yml: before legacy_models.py, which takes their elements, and count_icons.py, which lists them
+        id: heads
+        if: steps.mobs.outcome == 'success'
+        continue-on-error: true
+        run: set -o pipefail; python .github/scripts/posed_heads.py 2>&1 | tee "$LOGS/heads.log"
+
+      - name: Models for clients before 1.21.11
+        id: legacy
+        if: steps.heads.outcome == 'success'
+        continue-on-error: true
+        run: set -o pipefail; python .github/scripts/legacy_models.py 2>&1 | tee "$LOGS/legacy.log"
+
       - name: Stack count icons
         id: icons
-        if: steps.mobs.outcome == 'success'
+        if: steps.legacy.outcome == 'success'
         continue-on-error: true
         run: set -o pipefail; python .github/scripts/count_icons.py 2>&1 | tee "$LOGS/icons.log"
 
@@ -91,6 +105,8 @@ jobs:
           FILES: ${{ steps.files.outcome }}
           ARMOUR: ${{ steps.armour.outcome }}
           MOBS: ${{ steps.mobs.outcome }}
+          HEADS: ${{ steps.heads.outcome }}
+          LEGACY: ${{ steps.legacy.outcome }}
           ICONS: ${{ steps.icons.outcome }}
           SHADERS: ${{ steps.shaders.outcome }}
           STITCH: ${{ steps.stitch.outcome }}
@@ -100,7 +116,8 @@ jobs:
           rows=''
           details=''
           for check in "files|Files (JSON, models, conflict markers)|$FILES" "armour|Armour sheets|$ARMOUR" \
-                       "mobs|Animated mobs|$MOBS" "icons|Stack count icons|$ICONS" \
+                       "mobs|Animated mobs|$MOBS" "heads|Posed NPCs' head items|$HEADS" \
+                       "legacy|Models for clients before 1.21.11|$LEGACY" "icons|Stack count icons|$ICONS" \
                        "shaders|Slot text shaders|$SHADERS" "stitch|Stitch shaders|$STITCH"; do
             IFS='|' read -r key name outcome <<< "$check"
             case "$outcome" in
