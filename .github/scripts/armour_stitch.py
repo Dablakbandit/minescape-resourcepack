@@ -23,7 +23,7 @@ VERTEX = """// MineScape armour looks. An armour sheet is a grid of 256x64 tiles
 // 256x128 armour texture (the rows below its head and hat, which no piece draws), its top right texel marked
 // (255, 0, 255; green 128 for the leggings'): alpha 1 a sheet, 2 an item's own tile (OptiFine's CIT,
 // its texels all but clear), 3 that tile's overlay (for shader packs only, hidden here). The dye carries
-// the item's tile, nine bits from bit 13; the tables give its sheet tile and its shape: leggings flared
+// the item's tile, eight bits from bit 13 (bit 21 above them low_detail()'s); the tables give its sheet tile and its shape: leggings flared
 // at the foot as a plateskirt (1) or robe (2); a chestplate lengthened below the waist.
 %(tables)s
 const vec2 SHEET_TILE = vec2(%(tile_w)d.0, %(tile_h)d.0);
@@ -154,15 +154,24 @@ void torso(int shape, vec2 uv, inout StitchVertex v) {
 
 // The item's tile from its dye, or 0 (the plain look) for leather MineScape doesn't define. Layout 1 is
 // worn armour's, with the gloves or amulet worn beside it in place of a count; layout 2 the same, its
-// wearer crouching (worn boots carry it for their cape); layout 3 a posed wearer's, its tile in eight bits
-// (poses.py).
+// wearer crouching (worn boots carry it for their cape); layout 3 a posed wearer's (poses.py). The tile is
+// eight bits in every layout: bit 21 is low_detail()'s in layouts 0 to 2, the pose's in layout 3.
 int item_tile(vec4 color) {
     ivec3 c = ivec3(round(color.rgb * 255.0));
     int dye = c.r << 16 | c.g << 8 | c.b;
     if ((dye >> 22) == 3) {
         return (dye >> 13) & 255;
     }
-    return dye != UNDYED && (dye >> 22) <= 2 ? (dye >> 13) & 511 : 0;
+    return dye != UNDYED && (dye >> 22) <= 2 ? (dye >> 13) & 255 : 0;
+}
+
+// Low detail, asked for per viewer: the plugin sets bit 21 of a worn piece's dye (layouts 0 to 2, ItemCount.LOW_DETAIL)
+// for a player with the setting on, and the piece draws its flat look on Minecraft's own boxes, nothing traced, and an
+// amulet it carries its flat look too. Never in layout 3, where the bit is the pose's.
+bool low_detail(vec4 color) {
+    ivec3 c = ivec3(round(color.rgb * 255.0));
+    int dye = c.r << 16 | c.g << 8 | c.b;
+    return dye != UNDYED && (dye >> 22) <= 2 && ((dye >> 21) & 1) != 0;
 }
 
 // The dye's layout as worn armour's: 1 worn, 2 worn and crouching, 0 anything else (leather never dyed,
@@ -478,6 +487,8 @@ void stitch_vertex(inout StitchVertex v) {
     bool own = mark > 2;
     int layer = own ? mark - 2 : mark;
     int look = item_tile(v.color);
+    // low detail: the flat look below, decided here for the whole piece (its dye), so no pixel of it is traced
+    bool low = low_detail(v.color);
     // what's worn with the armour, on the faces it covers: gloves on a chestplate's arms, an amulet on the
     // front of the leggings' body (by a point inside the face: corners 0 and 1 sit on its low v edge, 0 and 3
     // on its high u). Its sheet tile, else -1.
@@ -493,7 +504,7 @@ void stitch_vertex(inout StitchVertex v) {
 #if defined(STITCH_HAS_FRAGMENT_POSITION) && defined(STITCH_HAS_FRAGMENT_DEPTH) && defined(STITCH_HAS_VERTEX_INDEX)
     // an amulet in 3D where the tracer can draw it, its model traced on the leggings' body's top face, in
     // place of its flat look on the front
-    if (layer == 2 && !own && !stitch_in_screen()) {
+    if (layer == 2 && !own && !low && !stitch_in_screen()) {
         int amulet = worn_index(2, v.color);
         int top = u24(stitch_texel_fetch(ivec2(stitch_texture_size().x - 2, 0)));
         // one with no model (too many cubes for the tracer) keeps its flat look
@@ -504,7 +515,8 @@ void stitch_vertex(inout StitchVertex v) {
             }
         }
     }
-    // a cape, carried on the boots, traced from the right leg's top face in the body's own frame
+    // a cape, carried on the boots, traced from the right leg's top face in the body's own frame (in low detail too:
+    // it has no flat look to fall back on)
     if (layer == 1 && !own && !stitch_in_screen()) {
         int cape = cape_index(v.color);
         int top = u24(stitch_texel_fetch(ivec2(stitch_texture_size().x - 2, 0)));
@@ -517,7 +529,7 @@ void stitch_vertex(inout StitchVertex v) {
 #if defined(STITCH_HAS_FRAGMENT_POSITION) && defined(STITCH_HAS_FRAGMENT_DEPTH) && defined(STITCH_HAS_VERTEX_INDEX)
     // the tables are by item tile on a sheet, in column 0 on an item's own tile; a modelled part's faces
     // but the one its model is traced on would hide, and draw what's worn on them instead
-    if (!stitch_in_screen() && trace_card(layer, own ? 0 : look, -1, -1, v)) {
+    if (!low && !stitch_in_screen() && trace_card(layer, own ? 0 : look, -1, -1, v)) {
         if (v.hidden && worn >= 0) {
             worn_only(layer, worn, v);
         }

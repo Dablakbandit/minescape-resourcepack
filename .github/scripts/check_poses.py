@@ -190,7 +190,8 @@ def stitch_reads(dye, gloves, amulets, capes):
     """What the armour stitch reads from a dye: (tile, pose id or -1, gloves, amulet, cape) as armour_stitch.py's
     item_tile, worn_index, cape_index and apo_posed have them."""
     layout = dye >> 22
-    tile = (dye >> 13) & 255 if layout == 3 else ((dye >> 13) & 511 if dye != UNDYED and layout <= 2 else 0)
+    # eight tile bits in every layout: bit 21 is the low-detail switch in layouts 0 to 2, the pose's in layout 3
+    tile = (dye >> 13) & 255 if layout == 3 or (dye != UNDYED and layout <= 2) else 0
     pose = ((dye >> 21) & 1) << 5 | ((dye >> 8) & 31) if layout == 3 else -1
     if layout == 3:
         i = dye & 255
