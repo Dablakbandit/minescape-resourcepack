@@ -292,6 +292,52 @@ const float CAPE_CROUCH_SHIFT = 5.2;
 const float CAPE_CROUCH_TURN = 0.5;
 const float CAPE_LEG_DEPTH = 12.2;
 
+#ifdef STITCH_HAS_VIEW_ROTATION
+// A tight card. This corner alone doesn't know how the limb is turned (its normal doesn't follow the limb's
+// pose either), only that the model lies within the sphere round it as far as the model reaches from it
+// (reach). Each corner finds the rectangle that sphere covers as the eye sees it, exactly, in the camera's
+// axes (the same for the quad's four corners: any axes would do while everything is ahead of them), and
+// takes that rectangle's corner for its own (SPREAD): every corner's rectangle covers the model, so the
+// card through the four covers it too. The round card's square was 1.4 times as wide as the sphere.
+// CARD_SCALE: a model pixel in blocks at its largest (a player's is PIXEL, a zombie's or an armour stand's
+// a sixteenth); CARD_PAD model pixels more all round; CARD_FAR the most across the view a rectangle reaches
+// (past any screen's edge), where the sphere reaches behind the eye or to its side; CARD_NEAR how near the
+// eye the card may come.
+const float CARD_SCALE = 1.0 / 16.0;
+const float CARD_PAD = 0.25;
+const float CARD_FAR = 8.0;
+const float CARD_NEAR = 0.1;
+
+// the camera's right, up and ahead in the position space: before 1.20.5 that space is the view's own
+mat3 card_axes() {
+#ifdef STITCH_HAS_POSITION_MODEL_SPACE
+    mat3 r = transpose(stitch_view_rotation());
+    return mat3(r[0], r[1], -r[2]);
+#else
+    return mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, -1.0));
+#endif
+}
+
+// this corner of the card round the sphere at it (from the eye) of radius r (blocks): x and y across over
+// the distance ahead, from the circles' tangents through the eye
+vec3 tight_card(vec3 at, vec3 eye, int corner, float r) {
+    mat3 axes = card_axes();
+    vec3 c = at - eye;
+    vec3 q = vec3(dot(c, axes[0]), dot(c, axes[1]), dot(c, axes[2]));
+    float near = q.z - r;
+    vec4 rect = vec4(-CARD_FAR, -CARD_FAR, CARD_FAR, CARD_FAR);
+    if (near >= CARD_NEAR) {
+        float d = q.z * q.z - r * r;
+        float kx = r * sqrt(q.x * q.x + d);
+        float ky = r * sqrt(q.y * q.y + d);
+        rect = clamp(vec4(q.x * q.z - kx, q.y * q.z - ky, q.x * q.z + kx, q.y * q.z + ky) / d, -CARD_FAR, CARD_FAR);
+    }
+    vec2 g = mix(rect.xy, rect.zw, SPREAD[corner] * 0.5 + 0.5);
+    // nearer the eye than any of the model, along the same rays
+    return eye + (axes[2] + axes[0] * g.x + axes[1] * g.y) * max(near * 0.98, CARD_NEAR);
+}
+#endif
+
 // amulet >= 0: that amulet's model (the leggings' second table, by its place in MS_AMULET_NUMBER) on the
 // leggings' body's top face alone, which sits inside the torso and is never seen; any other face is left.
 // cape >= 0 likewise: that cape's model (the boots' table past MS_CAPE_COLUMN) on the right leg's top face,
@@ -396,9 +442,22 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
         float lean = crouching ? CAPE_CROUCH_SHIFT + CAPE_CROUCH_TURN * (far + CAPE_LEG_DEPTH) : 0.0;
         reach = length(local) + far + lean;
     }
-    float radius = reach * PIXEL;
     vec3 eye = eye_at();
     vec3 at = v.position;
+#ifdef STITCH_HAS_VIEW_ROTATION
+    // as far as the model reaches from this corner: no further than its sphere's far side, nor than its box's
+    // farthest corner (a cape's or an amulet's, the sphere's alone)
+    if (amulet < 0 && cape < 0) {
+        vec3 blo = decode_corner(stitch_texel_fetch(ivec2(3, row)));
+        vec3 bhi = decode_corner(stitch_texel_fetch(ivec2(4, row)));
+        reach = min(reach, length(max(abs(blo - local), abs(bhi - local))));
+    }
+    rt_orig = at;
+    rt_local = local;
+    v.position = tight_card(at, eye, corner, (reach + CARD_PAD) * CARD_SCALE);
+    return true;
+#else
+    float radius = reach * PIXEL;
     vec3 fromEye = at - eye;
     float d = length(fromEye);
     vec3 dir = fromEye / max(d, 1e-4);
@@ -411,6 +470,7 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
     // drawn nearer the eye (the same rays) by the model's reach, so every hit lies beyond the card
     v.position = eye + (fromEye + (right * SPREAD[corner].x + above * SPREAD[corner].y) * spread) * (max(d - radius, 0.06) / max(d, 1e-4));
     return true;
+#endif
 }
 #endif
 
@@ -1092,7 +1152,7 @@ DEFINITION = {
     "requires": ["vertex_corner", "texture_size", "orientation"],
     # quad_corners is never read (nothing calls stitch_quad_corners()), but up to 26.2 Stitch enables the base
     # vertex (GL_ARB_shader_draw_parameters) only with it, and the vertex numbers count from that
-    "uses": ["quad_corners", "vertex_index", "fragment_position", "fragment_depth", "eye_position"],
+    "uses": ["quad_corners", "vertex_index", "fragment_position", "fragment_depth", "eye_position", "view_rotation"],
     "passes": ["main", "shadow"],
 }
 
