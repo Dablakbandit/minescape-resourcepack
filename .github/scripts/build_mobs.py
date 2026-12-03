@@ -6,20 +6,31 @@ animations, for the mobs stitch (assets/minescape/stitches/mobs.*) to play.
 
 A mob is an item on an armour stand's head. Its model's cubes become one item model (Java has no bones), shrunk
 into -16 to 32 and grown back by its head display; every face gets its own copy of its texels, from whichever of the
-model's textures it reads, in one S x S sprite (256, 512 or 1024; the atlas may put it anywhere):
+model's textures it reads, in one S x S sprite (S a multiple of 64 up to 1024; the atlas may put it anywhere):
 
-  from the top          the faces, packed edge to edge, each at least 4 x 4 texels; the 2 x 2 block in from each of a
-                        face's corners carries in the low 3 bits of its red, green and blue (9 bits a texel: the corner
-                        texel's lowest, then the one beside it, the one under or over it, the one across) the face's
-                        number (12 bits), the sprite's size (2: 256, 512, 1024) and that corner texel's own place in
-                        the sprite (10 bits across, 10 down), so one vertex finds the sprite from its own uv
+  from the top          packed edge to edge (skyline): each face's 4 x 4 id block, which its model uv covers, and the
+                        texels the faces draw, each set once however many faces draw it (flipped or turned a quarter
+                        or not) and at its smallest (a face of one colour is one texel, a face drawn at twice its
+                        texture's detail half its size). The 2 x 2 block in from each of an id block's corners
+                        carries in the low 3 bits of its red, green and blue (9 bits a texel: the corner texel's
+                        lowest, then the one beside it, the one under or over it, the one across) the face's number
+                        (12 bits), the sprite's size (4: S / 64 - 1) and that corner texel's own place in the sprite
+                        (10 bits across, 10 down), so one vertex finds the sprite from its own uv; the stitch then
+                        points the vertex's uv at the face's texels (where its record says). Above those bits an id
+                        block is its face's texels at 4 x 4: what a client without the stitch draws, its clear
+                        texels in the face's mean colour. It is opaque, unless the face has part-clear texels (alpha
+                        1 to 254): then its alpha is theirs, 1 to 254 (never 0, which some clients clear the colour
+                        of), since from 26.1 Minecraft picks a quad's render type by the texels its uv covers
+                        (SpriteContents.computeTransparency), and an opaque id block had every face of a see-through
+                        mob drawn solid; or the face is all clear: then alpha 1, which no client draws
   the bottom row        header: magic at x 0 and x S - 1, then where the clips and keyframes start, the bone count, the
                         head display's scale (in 4096ths)
   up from the header    records, row-major from the row above it: faces (20 texels), clips (2), keyframes (5 a bone
                         a frame), alpha 254
 
 A face record: bone and whether its corners wind against its outward normal; its uv rect in the sprite (u0 v0 u1 v1);
-where the model rests at each rect corner (min-min, max-min, max-max, min-max); where 26.3's tilted model draws each. A keyframe: the bone's model-space transform there, a rotation (quaternion), an offset
+where the model rests at each rect corner (min-min, max-min, max-max, min-max); where 26.3's tilted model draws each;
+where the face's texels are at each of those corners (u, v in the sprite, in 16384ths of a texel). A keyframe: the bone's model-space transform there, a rotation (quaternion), an offset
 and a uniform scale: posed = scale * rotate(q, rest) + offset. A clip: its first frame, its frames, how it ends
 (0 hold the last frame, 1 loop, 2 back to rest) and how many ticks the clip before it fades into it over. A looping
 clip plays on the game's clock (its phase the game time mod its length), any other from the tick the dye says.
@@ -75,11 +86,13 @@ MODELS = os.path.join(ROOT, "assets", "ms", "models", "mobs", "animated")
 FIRST_NUMBER = 100001
 
 MARK = 254
-MAGIC = (0x4D, 0x42, 0x33)
-FACE_TEXELS = 20
+MAGIC = (0x4D, 0x42, 0x34)
+FACE_TEXELS = 28
+# a face record's texel uvs are in this many parts of a texel
+CONTENT_UNIT = 16384
 KEY_TEXELS = 5
 HOLD, LOOP, ONCE = 0, 1, 2
-SIZES = (256, 512, 1024)
+SIZES = tuple(range(64, 1025, 64))
 END = {"loop": LOOP, "hold": HOLD, "once": ONCE}
 BLEND = 4
 # where a mob's feet are under an armour stand's head: a model point at y g shows at the head's
@@ -178,25 +191,30 @@ class Sprite:
         self.img.putpixel((x, y), rgba)
         self.bottom = max(self.bottom, y + 1)
 
-    def face(self, bone, rect, corners, tilted, flip):
+    def face(self, bone, rect, corners, tilted, flip, content):
         """A face whose texels are already in place. The 2 x 2 block of texels in from each of its corners carries, in
         the low 3 bits of red, green and blue (9 bits a texel: the corner's own lowest, then the one beside it, the one
         under or over it, the one across), its number (12 bits), the sprite's size (2) and that corner texel's own
         place in the sprite (10 across, 10 down): one vertex finds the sprite from its own uv, wherever the atlas put
-        it. tilted: its corners as 26.3's tilted model has them; flip: its corners wind against its outward normal."""
+        it. tilted: its corners as 26.3's tilted model has them; flip: its corners wind against its outward normal;
+        content: where its texels are (u, v in the sprite, in texels) at each corner of rect (min-min, max-min,
+        max-max, min-max)."""
         index = len(self.faces)
         assert index < 4096, "a sprite's faces are numbered in 12 bits"
         u0, v0, u1, v1 = rect
         assert u1 - u0 >= MIN_FACE and v1 - v0 >= MIN_FACE, "a face's corner blocks would overlap"
         code = SIZES.index(self.size)
+        assert code < 16, "a sprite's size is numbered in 4 bits"
         for (x, y), (dx, dy) in (((u0, v0), (1, 1)), ((u1 - 1, v0), (-1, 1)), ((u1 - 1, v1 - 1), (-1, -1)), ((u0, v1 - 1), (1, -1))):
-            word = index | code << 12 | x << 14 | y << 24
+            word = index | code << 12 | x << 16 | y << 26
             for k, (ox, oy) in enumerate(((0, 0), (dx, 0), (0, dy), (dx, dy))):
                 r, g, b, a = self.img.getpixel((x + ox, y + oy))
                 bits = (word >> (9 * k)) & 511
-                # opaque, to carry the number (a clear texel of the model's own is drawn as black)
-                self.img.putpixel((x + ox, y + oy), ((r & ~7) | (bits & 7), (g & ~7) | ((bits >> 3) & 7), (b & ~7) | (bits >> 6), 255))
-        self.faces.append((bone, rect, corners, tilted, flip))
+                # never clear, to carry the number (some clients clear a clear texel's colour): opaque, or part-clear
+                # as the id block of a part-clear face is (see the top)
+                self.img.putpixel((x + ox, y + oy), ((r & ~7) | (bits & 7), (g & ~7) | ((bits >> 3) & 7), (b & ~7) | (bits >> 6),
+                                                     a if 0 < a < 255 else 255))
+        self.faces.append((bone, rect, corners, tilted, flip, content))
         return index
 
     def clip(self, frames, end, blend=BLEND):
@@ -222,7 +240,7 @@ class Sprite:
     def write(self):
         put = self._put
         k = 0
-        for bone, (u0, v0, u1, v1), corners, tilted, flip in self.faces:
+        for bone, (u0, v0, u1, v1), corners, tilted, flip, content in self.faces:
             put(k, (bone, 1 if flip else 0, 0))
             put(k + 1, (u0 >> 8, u0 & 255, v0 >> 8))
             put(k + 2, (v0 & 255, u1 >> 8, u1 & 255))
@@ -235,6 +253,11 @@ class Sprite:
                 x, y, z = (self._position(a) for a in c)
                 put(k + 12 + 2 * i, (x >> 8, x & 255, y >> 8))
                 put(k + 13 + 2 * i, (y & 255, z >> 8, z & 255))
+            for i, c in enumerate(content):
+                for j, a in enumerate(c):
+                    e = int(round(a * CONTENT_UNIT))
+                    assert 0 <= e < 1 << 24, a
+                    put(k + 20 + 2 * i + j, (e >> 16, (e >> 8) & 255, e & 255))
             k += FACE_TEXELS
         clips_at = k
         for c, (first, frames, end, blend) in enumerate(self.clips):
@@ -501,6 +524,128 @@ def clip_list(mob, animations):
     return out
 
 
+def face_texels(src, uv):
+    """A face's texels as it draws them: its uv rect's, read left to right and top down whichever way the uv runs, at
+    least MIN_FACE each way (a smaller one stretched), the nearest texel where it runs past the texture's edge."""
+    u0, v0, u1, v1 = uv
+    su, sv, sw, sh = min(u0, u1), min(v0, v1), abs(u1 - u0), abs(v1 - v0)
+    w, h = max(MIN_FACE, sw), max(MIN_FACE, sh)
+    xs = np.clip(su + np.arange(w) * sw // w, 0, src.shape[1] - 1)
+    ys = np.clip(sv + np.arange(h) * sh // h, 0, src.shape[0] - 1)
+    return src[ys][:, xs]
+
+
+def smallest(a):
+    """The fewest texels a nearest-neighbour stretch of which is exactly a: one for a flat colour, else each way the
+    smallest whole fraction of it that stretches back to it."""
+    h, w = a.shape[:2]
+    if (a == a[0, 0]).all():
+        return a[:1, :1]
+    for d in range(1, w):
+        if w % d == 0 and (a[:, ::w // d].repeat(w // d, axis=1) == a).all():
+            a = a[:, ::w // d]
+            break
+    for d in range(1, h):
+        if h % d == 0 and (a[::h // d].repeat(h // d, axis=0) == a).all():
+            a = a[::h // d]
+            break
+    return a
+
+
+def turned(a, turn):
+    """a turned turn // 2 quarter turns (numpy's rot90), then mirrored left to right if turn is odd."""
+    a = np.rot90(a, turn // 2)
+    return a[:, ::-1] if turn % 2 else a
+
+
+def turned_point(x, y, w, h, turn):
+    """Where a point (x across, y down, in texels) of a w x h block lands in turned(block, turn)."""
+    for _ in range(turn // 2):
+        # numpy's rot90: new[i, j] = old[j, w - 1 - i]
+        x, y, w, h = y, w - x, h, w
+    if turn % 2:
+        x = w - x
+    return x, y
+
+
+def canonical(a):
+    """One key for a block of texels and its 7 flips and quarter turns, and the turn of a that the key is."""
+    best = None
+    for turn in range(8):
+        t = turned(a, turn)
+        key = (t.shape, t.tobytes())
+        if best is None or key < best[0]:
+            best = (key, turn)
+    return best
+
+
+def skyline(rects, width, height):
+    """Rects (w, h) packed on a skyline in a width x height area, tallest then widest first, each where its top ends
+    lowest, then wastes least under it, then furthest left: their places (x, y), or None if they don't fit."""
+    if height <= 0 or sum(w * h for w, h in rects) > width * height:
+        return None
+    sky = [[0, 0, width]]  # x, y, width
+    place = {}
+    for i in sorted(range(len(rects)), key=lambda i: (-rects[i][1], -rects[i][0], i)):
+        w, h = rects[i]
+        best = None
+        for s in range(len(sky)):
+            x = sky[s][0]
+            if x + w > width:
+                break
+            y, waste, left, j = 0, 0, w, s
+            while left > 0:
+                y = max(y, sky[j][1])
+                left -= sky[j][2]
+                j += 1
+            if y + h > height:
+                continue
+            left, j = w, s
+            while left > 0:
+                take = min(left, sky[j][2])
+                waste += (y - sky[j][1]) * take
+                left -= take
+                j += 1
+            key = (y + h, waste, x)
+            if best is None or key < best[0]:
+                best = (key, x, y)
+        if best is None:
+            return None
+        _, x, y = best
+        place[i] = (x, y)
+        out = []
+        for sx, sy, sw in sky:
+            if sx + sw <= x or sx >= x + w:
+                out.append([sx, sy, sw])
+                continue
+            if sx < x:
+                out.append([sx, sy, x - sx])
+            if sx + sw > x + w:
+                out.append([x + w, sy, sx + sw - x - w])
+        out.append([x, y + h, w])
+        out.sort()
+        sky = []
+        for seg in out:
+            if sky and sky[-1][1] == seg[1] and sky[-1][0] + sky[-1][2] == seg[0]:
+                sky[-1][2] += seg[2]
+            else:
+                sky.append(seg)
+    return place
+
+
+def shelf(rects, width, height):
+    """Rects (w, h) in rows edge to edge, tallest first: their places (x, y), or None if they don't fit."""
+    place, x, y, row = {}, 0, 0, 0
+    for i in sorted(range(len(rects)), key=lambda i: (-rects[i][1], i)):
+        w, h = rects[i]
+        if x + w > width:
+            x, y, row = 0, y + row, 0
+        place[i] = (x, y)
+        x += w
+        row = max(row, h)
+    return place if height > 0 and y + row <= height else None
+
+
 def build(mob):
     """The mob's texture and model, and what the plugin needs of it (for run/mobs.json)."""
     name = mob["name"]
@@ -648,24 +793,31 @@ def build(mob):
                     continue
                 faces.append((uid, face, fd, uv, src, True))
 
-    # each face's own copy of its texels (at least 2 x 2, for its four corners to carry its number), edge to edge
-    # on shelves, tallest first, in the smallest sprite they and the records fit
-    sizes = [(max(MIN_FACE, abs(u1 - u0)), max(MIN_FACE, abs(v1 - v0))) for _, _, _, (u0, v0, u1, v1), _, _ in faces]
+    # each face's texels as it draws them (at least 4 x 4: a smaller face's stretched to it); each set of those once,
+    # at its smallest; each face's 4 x 4 id block; packed in the smallest sprite that leaves room for the records
     lengths = {}
     for _, anim, end in clips:
         lengths[anim] = max(1, round(float(animations[anim]["length"]) * 20)) + (0 if end == LOOP else 1)
     records = Sprite.records_needed(len(faces), sum(lengths.values()), len(bones), len(clips))
-    order = sorted(range(len(faces)), key=lambda i: -sizes[i][1])
+    arrays, stored = {}, {}
+    drawn, shared, uses = [], [], []
+    for _, _, _, uv, src, _ in faces:
+        if id(src) not in arrays:
+            arrays[id(src)] = np.asarray(src, dtype=np.uint8)
+        a = face_texels(arrays[id(src)], uv)
+        drawn.append(a)
+        small = smallest(a)
+        key, turn = canonical(small)
+        if key not in stored:
+            stored[key] = len(shared)
+            shared.append(np.ascontiguousarray(turned(small, turn)))
+        uses.append((stored[key], turn, small.shape[1], small.shape[0]))
+    rects = [(MIN_FACE, MIN_FACE)] * len(faces) + [(c.shape[1], c.shape[0]) for c in shared]
     for size in SIZES:
-        place, x, y, row = {}, 0, 0, 0
-        for i in order:
-            w, h = sizes[i]
-            if x + w > size:
-                x, y, row = 0, y + row, 0
-            place[i] = (x, y)
-            x += w
-            row = max(row, h)
-        if y + row + -(-records // size) + 1 <= size:
+        rows = size - 1 - -(-records // size)
+        # a skyline, else rows of the tallest first (which some sets of big, even faces fill better)
+        place = skyline(rects, size, rows) or shelf(rects, size, rows)
+        if place is not None:
             break
     else:
         raise ModelError("%s: its %d faces' pixels and %d animation frames don't fit 1024 x 1024; use fewer or lower-resolution"
@@ -674,18 +826,43 @@ def build(mob):
 
     by_element = {}
     geometry = {}
+    pixels = np.zeros((size, size, 4), np.uint8)
+    for j, c in enumerate(shared):
+        x, y = place[len(faces) + j]
+        pixels[y:y + c.shape[0], x:x + c.shape[1]] = c
+    for i, a in enumerate(drawn):
+        # the id block: the face at 4 x 4, what a client without the stitch draws
+        x, y = place[i]
+        h, w = a.shape[:2]
+        block = a[(np.arange(MIN_FACE) * h) // MIN_FACE][:, (np.arange(MIN_FACE) * w) // MIN_FACE].copy()
+        alpha = a[..., 3].astype(np.int64)
+        if alpha.any():
+            # its clear texels in the face's mean colour (by alpha), not the black they mostly are, should they show
+            mean = (a[..., :3].astype(np.int64) * alpha[..., None]).sum(axis=(0, 1)) / alpha.sum()
+            block[block[..., 3] == 0, :3] = np.round(mean).astype(np.uint8)
+        if not alpha.any():
+            # a face with nothing to draw: alpha 1, under the 0.1 every version's item shader cuts at, so a client
+            # without the stitch draws nothing of it either (as the stitch, its texels being all clear)
+            block[..., 3] = 1
+        elif np.any((alpha > 0) & (alpha < 255)):
+            # a part-clear face's id block is part-clear too, so 26.1+ draws the face as see-through (see the top)
+            block[..., 3] = np.clip(block[..., 3], 1, 254)
+        pixels[y:y + MIN_FACE, x:x + MIN_FACE] = block
+    sprite.img = Image.fromarray(pixels, "RGBA")
+    sprite.bottom = max(place[i][1] + rects[i][1] for i in range(len(rects)))
     for i, (uid, face, fd, (u0, v0, u1, v1), src, inward) in enumerate(faces):
         e = elements[uid]
         px, py = place[i]
-        w, h = sizes[i]
-        su, sv = min(u0, u1), min(v0, v1)
-        sw, sh = abs(u1 - u0), abs(v1 - v0)
-        for yy in range(h):
-            for xx in range(w):
-                # a face's uv may run past its texture's edge (Blockbench allows it): the nearest texel there
-                tx = min(max(su + xx * sw // w, 0), src.width - 1)
-                ty = min(max(sv + yy * sh // h, 0), src.height - 1)
-                sprite.visible(px + xx, py + yy, src.getpixel((tx, ty)))
+        w, h = MIN_FACE, MIN_FACE
+        # where the face's texels are at each corner of its id block, an eighth of its own texel in as the model's uv
+        # is, so each fragment reads the texel it read from the face's own copy before
+        dh, dw = drawn[i].shape[:2]
+        j, turn, sw, sh = uses[i]
+        cx, cy = place[len(faces) + j]
+        content = []
+        for X, Y in ((INSET, INSET), (dw - INSET, INSET), (dw - INSET, dh - INSET), (INSET, dh - INSET)):
+            tx, ty = turned_point(X * sw / dw, Y * sh / dh, sw, sh, turn)
+            content.append((cx + tx, cy + ty))
         # the same corners of the copy, flipped as the face was
         nu0, nu1 = (px, px + w) if u0 < u1 else (px + w, px)
         nv0, nv1 = (py, py + h) if v0 < v1 else (py + h, py)
@@ -721,7 +898,7 @@ def build(mob):
         tilted = rect_corners(side, lo_j, hi_j, (nu0, nv0, nu1, nv1), rotation, lambda p, o=middle: TILT_M @ (p - o) + o)
         c = [np.array(v) for v in corners]
         flip = float(np.cross(c[1] - c[0], c[3] - c[0]) @ outward) < 0
-        sprite.face(index[owner[uid]], (px, py, px + w, py + h), corners, tilted, flip)
+        sprite.face(index[owner[uid]], (px, py, px + w, py + h), corners, tilted, flip, content)
         s = 16 / size
         # each edge an eighth of a texel in, towards the face's middle: the mob's mark (INSET)
         iu0, iu1 = (nu0 + INSET, nu1 - INSET) if nu0 < nu1 else (nu0 - INSET, nu1 + INSET)
@@ -805,7 +982,7 @@ def build(mob):
     icon_clip = next((a for a in ("idle", "walking") if a in played_frames), None)
     if icon_clip and not anchored:
         swept = [m @ np.array(c, float) + t for frame in played_frames[icon_clip]
-                 for bone, _, corners, _, _ in sprite.faces for m, t in [frame[bone]] for c in corners]
+                 for bone, _, corners, _, _, _ in sprite.faces for m, t in [frame[bone]] for c in corners]
         icon_box = (np.min(swept, axis=0), np.max(swept, axis=0))
     gui = fitted(*icon_box, *DISPLAYS["gui"])
     sprite.gui_display = (gui["scale"][0], gui["translation"][0], gui["translation"][1])
