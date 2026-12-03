@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # what no zip takes from the pack folder
-      EXCLUDE: '*.git* README.md *.schema* *.zip *.py run/* .vscode/* /cache/* cache/* armour/* mobs/* bedrock/* build/*'
+      EXCLUDE: '*.git* README.md *.schema* *.zip *.py run/* .vscode/* /cache/* cache/* armour/* mobs/* bedrock/* build/* *.bbmodel *.pdn *.xcf'
       # the low pack's zips end _low
       SUFFIX: ${{ matrix.set == 'low' && '_low' || '' }}
     steps:
