@@ -263,8 +263,9 @@ def build_mob(mob, out):
     """One animated mob or prop: geometry, texture, animations, controller and client entity. Returns its contract entry."""
     name = mob["name"]
     path = os.path.join(build_mobs.SOURCES, mob["model"])
-    with open(path, encoding="utf-8") as f:
-        d = json.load(f)
+    # its hitbox cubes taken out (never drawn), as build_mobs.py takes them
+    d = build_mobs.load_model(path)
+    boxes = d.pop(build_mobs.HITBOX_KEY)
     errors, _ = build_mobs.check(d, mob)
     if errors:
         raise build_mobs.ModelError("\n".join("%s: %s" % (name, e) for e in errors))
@@ -353,6 +354,10 @@ def build_mob(mob, out):
     extent = hi - lo
     half_x, half_z, height = 0.4 * extent[0] * blocks_per_unit, 0.4 * extent[2] * blocks_per_unit, max(0.1, hi[1] * blocks_per_unit)
     hitbox = [0, 0, 0, 0, 0, 0] if anchored else [rnd(-half_x, 2), 0, rnd(-half_z, 2), rnd(half_x, 2), rnd(height, 2), rnd(half_z, 2)]
+    if boxes and not anchored:
+        # the model's hitbox cube, exactly as build_mobs.py turns it into the plugin's (run/mobs.json)
+        _, _, _, _, jf, jshift, jcentring = build_mobs.placement(d, mob)
+        hitbox = build_mobs.cube_hitbox(boxes, jf, jshift, jcentring, float(mob.get("scale", 1)))
 
     reach = max(abs(lo[0] + shift[0]), abs(hi[0] + shift[0]), abs(lo[2] + shift[2]), abs(hi[2] + shift[2])) / 16.0
     bounds = (2 * reach + 1, max(1.0, hi[1] / 16.0 + 1), hi[1] / 32.0)

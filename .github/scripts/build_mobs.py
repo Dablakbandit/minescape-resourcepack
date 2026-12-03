@@ -57,6 +57,14 @@ A prop ("origin": true, such as a skillcape emote's) keeps its model's origin ov
 is drawn a block a 16 of its units (it takes no scale): it reaches at most 60 units from its origin and stands at most
 117 tall.
 
+The hitbox: a cube named "hitbox" (any case, anywhere in the outliner), or the cubes in a bone named "hitbox" (as
+ModelEngine models mark theirs), is where the mob is clicked and hit. Move and resize it in Blockbench as the mob
+should be clicked, standing as the mob stands at rest: run/mobs.json gets the box around it in blocks about the
+stand's feet, at the mob's scale ("drop" leaves it where it is), with "hitbox_modelled": true. It is never drawn,
+fitted, centred, animated or packed, on Java or Bedrock (bedrock_entities.py takes it out the same way), and a cube's
+own rotation is ignored. Without one the hitbox is fitted to the model: its height, and 0.8 of its width and length
+at rest, about its middle. add_hitboxes.py gives a model that has none a cube that hits as before.
+
 A mob may take its model's textures from other PNGs ("textures": {"<texture name in the model>": "<png in
 mobs/textures/>"}), so one model and its animations can be several mobs in different colours.
 
@@ -64,7 +72,7 @@ Written (git-ignored): assets/ms/textures/item/mobs/<name>.png, assets/ms/models
 tilted copy in mobs_26_3/ (an overlay build_shaders.py lists in pack.mcmeta); a mob's model for a screen,
 assets/ms/models/mobs/animated_gui/<name>.json, and the texture that keeps a screen redrawing it (SCREEN_MODELS); and
 run/mobs.json, which the release publishes for the plugin: each mob's custom model data, its clips (id and ticks
-played) and a hitbox fitted to the model, in blocks about the stand's feet.
+played) and its hitbox, in blocks about the stand's feet.
 """
 import base64
 import io
@@ -126,6 +134,10 @@ GUI_TURN = [30, 45, 0]
 # the overlays this writes, for build_shaders.py to list: directory, first pack format, last (None: the newest)
 OVERLAYS = [(TILTED_OVERLAY, 97, None)]
 MAX_CLIPS = 30
+# a cube, or bone of cubes, of this name (any case) is the mob's hitbox, never drawn (see the top); load_model puts
+# its cubes under this key
+HITBOX = "hitbox"
+HITBOX_KEY = "_hitbox_cubes"
 
 
 class ModelError(Exception):
@@ -646,23 +658,53 @@ def shelf(rects, width, height):
     return place if height > 0 and y + row <= height else None
 
 
-def build(mob):
-    """The mob's texture and model, and what the plugin needs of it (for run/mobs.json)."""
-    name = mob["name"]
-    path = os.path.join(SOURCES, mob["model"])
-    if not os.path.exists(path):
-        raise ModelError("%s: no %s in mobs/models/" % (name, mob["model"]))
+def is_hitbox(node):
+    return str(node.get("name", "")).strip().lower() == HITBOX
+
+
+def load_model(path):
+    """A model, its hitbox (see HITBOX) taken out of it: the cubes under d[HITBOX_KEY], gone from its elements, groups
+    and outliner, so nothing else here (or in bedrock_entities.py) draws, fits, centres or animates them."""
     with open(path, encoding="utf-8") as f:
         d = json.load(f)
-    errors, warnings = check(d, mob)
-    for w in warnings:
-        print("  warning: %s: %s" % (name, w))
-    if errors:
-        raise ModelError("\n".join("%s: %s" % (name, e) for e in errors))
+    groups = {g["uuid"]: g for g in d.get("groups", [])}
+    elements = {e["uuid"]: e for e in d.get("elements", [])}
+    taken = {u for u, e in elements.items() if is_hitbox(e)}
+    gone_groups = set()
+
+    def prune(nodes, inside):
+        kept = []
+        for n in nodes:
+            uid = n if isinstance(n, str) else n.get("uuid")
+            if uid in elements:
+                if inside:
+                    taken.add(uid)
+                if uid not in taken:
+                    kept.append(n)
+                continue
+            g = groups.get(uid, n if isinstance(n, dict) else {})
+            box = inside or is_hitbox(g)
+            children = prune(n.get("children", []) if isinstance(n, dict) else [], box)
+            if box:
+                gone_groups.add(uid)
+                continue
+            if isinstance(n, dict):
+                n = dict(n, children=children)
+            kept.append(n)
+        return kept
+    d["outliner"] = prune(d.get("outliner", []), False)
+    if "groups" in d:
+        d["groups"] = [g for g in d["groups"] if g["uuid"] not in gone_groups]
+    d[HITBOX_KEY] = [elements[u] for u in elements if u in taken]
+    d["elements"] = [e for e in d.get("elements", []) if e["uuid"] not in taken]
+    return d
+
+
+def placement(d, mob):
+    """Where the model's cubes go in Java's units: its bounds (lo, hi), whether it is a prop, a prop's reach, the
+    fit (f units a model unit, then shift) and the centring every frame is moved by (a 4 x 4)."""
     groups = {g["uuid"]: g for g in d["groups"]}
     elements = {e["uuid"]: e for e in d["elements"]}
-    animations = {a["name"]: a for a in d["animations"]}
-    clips = clip_list(mob, animations)
     bones, parent, owner = [], {}, {}
 
     def walk(nodes, up):
@@ -675,15 +717,12 @@ def build(mob):
             bones.append(uid)
             walk(n.get("children", []) if isinstance(n, dict) else [], uid)
     walk(d["outliner"], None)
-    assert all(owner.get(u) is not None for u in elements), "%s: a cube outside every bone" % name
-    assert len(bones) < 256
-    index = {u: i for i, u in enumerate(bones)}
-
     # the cubes fitted into Java's -16 to 32, ground (y 0) kept level: a mob's middle over the stand, as big as it
     # fits; a prop's ("origin": true) own origin over the stand, which its display grows back to a block a 16 units
     lo = np.min([e["from"] for e in d["elements"]] + [e["to"] for e in d["elements"]], axis=0)
     hi = np.max([e["from"] for e in d["elements"]] + [e["to"] for e in d["elements"]], axis=0)
     anchored = bool(mob.get("origin", False))
+    reach = None
     if anchored:
         reach = max(abs(float(v)) for v in (lo[0], hi[0], lo[2], hi[2]))
         f = min(24.0 / max(reach, 1e-6), 47.0 / float(hi[1] - lo[1]))
@@ -691,8 +730,6 @@ def build(mob):
     else:
         f = 47.0 / float(max(hi - lo))
         shift = np.array([8 - f * (lo[0] + hi[0]) / 2, -15.5 - f * lo[1], 8 - f * (lo[2] + hi[2]) / 2])
-    A = affine(np.eye(3) * f, shift)
-    A_inv = np.linalg.inv(A)
     # Every frame plays the bones' own rest rotations too, so the model as drawn can stand elsewhere than its cubes
     # (a scorpion's root bone turns it round near its tail, which then stood over the stand). Each frame is moved
     # across by the same amount, so the middle of the model at rest, as drawn, is over the stand; its height stays.
@@ -716,6 +753,72 @@ def build(mob):
                         posed.append(f * (rest[owner[uid]] @ np.append(p, 1.0))[:3] + shift)
         plo, phi = np.min(posed, axis=0), np.max(posed, axis=0)
         centring = affine(np.eye(3), np.array([8 - (plo[0] + phi[0]) / 2, 0.0, 8 - (plo[2] + phi[2]) / 2]))
+    return lo, hi, anchored, reach, f, shift, centring
+
+
+def _hitbox_frame(f, shift, centring, scale):
+    # a model point p is drawn at Java f * p + shift, moved across by the centring; the stand's feet are at Java
+    # (8, ground, 8), ground being model y 0 (shift's y); a Java unit is HEAD_ITEM * scale blocks
+    origin = np.array([8.0 - centring[0, 3], shift[1], 8.0 - centring[2, 3]])
+    return origin, HEAD_ITEM * scale
+
+
+def cube_hitbox(cubes, f, shift, centring, scale):
+    """The hitbox (blocks about the stand's feet, to 0.01) of a model's hitbox cubes: the box around them as they are
+    in the model (a cube's own rotation is ignored), placed where the model is drawn."""
+    lo = np.min([c["from"] for c in cubes] + [c["to"] for c in cubes], axis=0)
+    hi = np.max([c["from"] for c in cubes] + [c["to"] for c in cubes], axis=0)
+    origin, block = _hitbox_frame(f, shift, centring, scale)
+    a = (f * np.array(lo, float) + shift - origin) * block
+    b = (f * np.array(hi, float) + shift - origin) * block
+    return [round(float(v), 2) + 0.0 for v in (*a, *b)]
+
+
+def hitbox_cube(box, f, shift, centring, scale):
+    """cube_hitbox the other way: a hitbox in blocks as a cube's from and to, in the model's units."""
+    origin, block = _hitbox_frame(f, shift, centring, scale)
+    a = (np.array(box[:3], float) / block + origin - shift) / f
+    b = (np.array(box[3:], float) / block + origin - shift) / f
+    return [float(v) for v in a], [float(v) for v in b]
+
+
+def build(mob, write=True):
+    """The mob's texture and model, and what the plugin needs of it (for run/mobs.json). With write False, nothing is
+    written and the result carries the model's placement too (add_hitboxes.py)."""
+    name = mob["name"]
+    path = os.path.join(SOURCES, mob["model"])
+    if not os.path.exists(path):
+        raise ModelError("%s: no %s in mobs/models/" % (name, mob["model"]))
+    d = load_model(path)
+    errors, warnings = check(d, mob)
+    for w in warnings:
+        print("  warning: %s: %s" % (name, w))
+    if errors:
+        raise ModelError("\n".join("%s: %s" % (name, e) for e in errors))
+    groups = {g["uuid"]: g for g in d["groups"]}
+    elements = {e["uuid"]: e for e in d["elements"]}
+    animations = {a["name"]: a for a in d["animations"]}
+    boxes = d.pop(HITBOX_KEY)
+    clips = clip_list(mob, animations)
+    bones, parent, owner = [], {}, {}
+
+    def walk(nodes, up):
+        for n in nodes:
+            uid = n if isinstance(n, str) else n["uuid"]
+            if uid in elements:
+                owner[uid] = up
+                continue
+            parent[uid] = up
+            bones.append(uid)
+            walk(n.get("children", []) if isinstance(n, dict) else [], uid)
+    walk(d["outliner"], None)
+    assert all(owner.get(u) is not None for u in elements), "%s: a cube outside every bone" % name
+    assert len(bones) < 256
+    index = {u: i for i, u in enumerate(bones)}
+
+    lo, hi, anchored, reach, f, shift, centring = placement(d, mob)
+    A = affine(np.eye(3) * f, shift)
+    A_inv = np.linalg.inv(A)
 
     def java(p):
         return f * np.array(p, float) + shift
@@ -986,8 +1089,10 @@ def build(mob):
         icon_box = (np.min(swept, axis=0), np.max(swept, axis=0))
     gui = fitted(*icon_box, *DISPLAYS["gui"])
     sprite.gui_display = (gui["scale"][0], gui["translation"][0], gui["translation"][1])
-    os.makedirs(TEXTURES, exist_ok=True)
-    sprite.write().save(os.path.join(TEXTURES, name + ".png"))
+    image = sprite.write()
+    if write:
+        os.makedirs(TEXTURES, exist_ok=True)
+        image.save(os.path.join(TEXTURES, name + ".png"))
     model = {"textures": {"skin": "ms:item/mobs/" + name, "particle": "ms:item/mobs/" + name},
              "elements": model_elements,
              # on the stand's head, facing its front (the model faces +z), feet on the ground; anywhere else fitted, a
@@ -995,36 +1100,49 @@ def build(mob):
              "display": dict({place: gui if place == "gui" else fitted(box_lo, box_hi, *d) for place, d in DISPLAYS.items()},
                              head={"rotation": [0, 180, 0], "translation": [0, round(GROUND - scale * (ground - 8) - drop / HEAD_ITEM, 2), 0],
                                    "scale": [scale] * 3})}
-    os.makedirs(MODELS, exist_ok=True)
-    with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(model, fh, separators=(",", ":"))
-    os.makedirs(TILTED, exist_ok=True)
-    with open(os.path.join(TILTED, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(dict(model, elements=tilted_elements), fh, separators=(",", ":"))
-    if icon_clip and not anchored:
-        # its own model and one face of the clock, a speck in its middle the screen never shows (the clock is clear)
-        clock = {"from": [8, 8, 8], "to": [8.01, 8.01, 8.01],
-                 "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#clock"}}}
-        screen = dict(model, textures=dict(model["textures"], clock="ms:item/mobs/" + SCREEN_CLOCK),
-                      elements=model_elements + [clock])
-        os.makedirs(SCREEN_MODELS, exist_ok=True)
-        with open(os.path.join(SCREEN_MODELS, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:
-            json.dump(screen, fh, separators=(",", ":"))
-    # a hitbox about the stand's feet, in blocks, which the plugin turns with the mob: the model's height, and most
-    # of its width and length at rest (players click its body more than the tips of its wings and tail)
+    if write:
+        os.makedirs(MODELS, exist_ok=True)
+        with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(model, fh, separators=(",", ":"))
+        os.makedirs(TILTED, exist_ok=True)
+        with open(os.path.join(TILTED, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(dict(model, elements=tilted_elements), fh, separators=(",", ":"))
+        if icon_clip and not anchored:
+            # its own model and one face of the clock, a speck in its middle the screen never shows (the clock is clear)
+            clock = {"from": [8, 8, 8], "to": [8.01, 8.01, 8.01],
+                     "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#clock"}}}
+            screen = dict(model, textures=dict(model["textures"], clock="ms:item/mobs/" + SCREEN_CLOCK),
+                          elements=model_elements + [clock])
+            os.makedirs(SCREEN_MODELS, exist_ok=True)
+            with open(os.path.join(SCREEN_MODELS, name + ".json"), "w", encoding="utf-8", newline="\n") as fh:
+                json.dump(screen, fh, separators=(",", ":"))
+    # a hitbox about the stand's feet, in blocks, which the plugin turns with the mob: the model's hitbox cube (see
+    # HITBOX), else one fitted to it: the model's height, and most of its width and length at rest (players click its
+    # body more than the tips of its wings and tail)
     block = HEAD_ITEM * scale
     half_x = 0.4 * (box_hi[0] - box_lo[0]) * block
     half_z = 0.4 * (box_hi[2] - box_lo[2]) * block
     height = (box_hi[1] - ground) * block
-    hitbox = [round(float(v), 2) for v in (-half_x, 0, -half_z, half_x, height, half_z)]
-    print("%s (%d): %d bones, %d faces (%d inside their own bone left out), %d x %d sprite, hitbox %s"
-          % (name, mob["custom_model_data"], len(bones), len(faces), culled, size, size, hitbox))
+    fitted_box = [float(v) for v in (-half_x, 0, -half_z, half_x, height, half_z)]
+    if boxes:
+        hitbox = cube_hitbox(boxes, f, shift, centring, scale)
+    else:
+        hitbox = [round(v, 2) for v in fitted_box]
+    print("%s (%d): %d bones, %d faces (%d inside their own bone left out), %d x %d sprite, hitbox %s%s"
+          % (name, mob["custom_model_data"], len(bones), len(faces), culled, size, size, hitbox, " (its cube)" if boxes else ""))
     played = {}
     for cid, anim, end in clips:
         # how long it plays: a loop's frames, any other's last frame
         played[anim] = {"clip": cid, "ticks": lengths[anim] - (0 if end == LOOP else 1)}
         print("  clip %2d %-14s %3d ticks, %s" % (cid, anim, played[anim]["ticks"], {v: k for k, v in END.items()}[end]))
-    return {"custom_model_data": mob["custom_model_data"], "clips": played, "hitbox": hitbox}
+    out = {"custom_model_data": mob["custom_model_data"], "clips": played, "hitbox": hitbox}
+    if boxes:
+        # the plugin can tell a hitbox the modeller drew from a fitted one
+        out["hitbox_modelled"] = True
+    if not write:
+        # for add_hitboxes.py: what turns a box in blocks into the model's units and back
+        out["placement"] = {"f": f, "shift": shift, "centring": centring, "scale": scale, "fitted": fitted_box, "anchored": anchored}
+    return out
 
 
 def main():
