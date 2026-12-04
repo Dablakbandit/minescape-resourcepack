@@ -8,12 +8,38 @@
 	"elements": [
 		{
 			"name": "Element",
+			"rotation": {"angle": 0, "axis": "y", "origin": [9.5, 11, 0.5]},
+			"from": [1.15625, 6.78125, 0],
+			"to": [7.015625, 9.828125, 1],
+			"faces": {
+				"north": {"uv": [0.5972412, 3.7478943, 15.597241, 13.497894], "texture": "#1"}
+			}
+		},
+		{
+			"name": "Element",
 			"from": [-14, -4, 0],
 			"to": [31, 26, 1],
 			"rotation": {"angle": 0, "axis": "y", "origin": [9.5, 11, 0.5]},
 			"faces": {
-				"north": {"uv": [0, 0, 16, 16], "texture": "#1"},
-				"south": {"uv": [0, 0, 16, 16], "texture": "#1", "cullface": "north"}
+				"north": {"uv": [0.1, 0.125, 0.1, 0.125], "texture": "#1"}
+			}
+		},
+		{
+			"name": "Element",
+			"rotation": {"angle": 0, "axis": "y", "origin": [9.5, 11, 0.5]},
+			"from": [9.984375, 6.78125, 0],
+			"to": [15.84375, 9.828125, 1],
+			"faces": {
+				"south": {"uv": [0.5972412, 3.7478943, 15.597241, 13.497894], "texture": "#1", "cullface": "north"}
+			}
+		},
+		{
+			"name": "Element",
+			"from": [-14, -4, 0],
+			"to": [31, 26, 1],
+			"rotation": {"angle": 0, "axis": "y", "origin": [9.5, 11, 0.5]},
+			"faces": {
+				"south": {"uv": [0.1, 0.125, 0.1, 0.125], "texture": "#1", "cullface": "north"}
 			}
 		}
 	],
