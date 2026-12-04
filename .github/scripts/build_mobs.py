@@ -65,8 +65,14 @@ fitted, centred, animated or packed, on Java or Bedrock (bedrock_entities.py tak
 own rotation is ignored. Without one the hitbox is fitted to the model: its height, and 0.8 of its width and length
 at rest, about its middle. add_hitboxes.py gives a model that has none a cube that hits as before.
 
-A mob may take its model's textures from other PNGs ("textures": {"<texture name in the model>": "<png in
-mobs/textures/>"}), so one model and its animations can be several mobs in different colours.
+Texture variants, as armour has looks: a mob may take its model's textures from other PNGs ("textures": {"<texture
+name in the model>": "<png, a path from mobs/models/ as "model" is>"}), so one model and its animations are several
+mobs in different colours. A variant is an entry of its own name and custom model data with "base": "<another mob>"
+and its "textures": it takes everything else (model, clips, scale, drop, hitbox) from the base, and may set any of
+those but the model and clips itself. A swapped texture has the model's texture's size and layout (the build stops
+if not; a different clear area only warns). On Java a variant is a sprite of its own (the shader can't be told which
+colours to read: the item's dye is all the clip's, and the atlas puts each sprite anywhere), so it costs what its base's
+sprite does; on Bedrock it is its own texture on its base's geometry and animations (bedrock_entities.py).
 
 Written (git-ignored): assets/ms/textures/item/mobs/<name>.png, assets/ms/models/mobs/animated/<name>.json and the
 tilted copy in mobs_26_3/ (an overlay build_shaders.py lists in pack.mcmeta); a mob's model for a screen,
@@ -87,7 +93,6 @@ from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEFINITIONS = os.path.join(ROOT, "mobs", "animated.json")
 SOURCES = os.path.join(ROOT, "mobs", "models")
-RECOLOURS = os.path.join(ROOT, "mobs", "textures")
 PUBLISHED = os.path.join(ROOT, "run", "mobs.json")
 TEXTURES = os.path.join(ROOT, "assets", "ms", "textures", "item", "mobs")
 MODELS = os.path.join(ROOT, "assets", "ms", "models", "mobs", "animated")
@@ -145,8 +150,23 @@ class ModelError(Exception):
 
 
 def definitions():
+    """Every mob in mobs/animated.json, a texture variant ("base") made whole: its base's model, clips, scale, drop and
+    the rest, under its own name and custom model data, with its own "textures" (and anything else it sets itself)."""
     with open(DEFINITIONS, encoding="utf-8") as f:
         mobs = json.load(f)["mobs"]
+    by_name = {m["name"]: m for m in mobs}
+    assert len(by_name) == len(mobs), "two mobs with one name"
+    whole = []
+    for m in mobs:
+        if "base" in m:
+            base = by_name.get(m["base"])
+            assert base is not None, "%s: its base %s isn't in mobs/animated.json" % (m["name"], m["base"])
+            assert "base" not in base, "%s: its base %s is a variant itself; name the mob it varies" % (m["name"], m["base"])
+            assert "model" not in m and "clips" not in m, "%s: a variant takes its base's model and clips" % m["name"]
+            assert m.get("textures"), "%s: a variant swaps at least one texture (\"textures\")" % m["name"]
+            m = dict({k: v for k, v in base.items() if k != "textures"}, **m)
+        whole.append(m)
+    mobs = whole
     numbers = [m["custom_model_data"] for m in mobs]
     assert len(set(numbers)) == len(numbers), "two mobs with one custom model data"
     assert all(n >= FIRST_NUMBER for n in numbers), "a mob's custom model data is from %d, above the items'" % FIRST_NUMBER
@@ -425,19 +445,15 @@ def sample(keyframes, channel, t, default):
     return vals[-1][1]
 
 
-def texture_image(texture, mob):
-    """A texture's pixels: the mob's own PNG for it if it swaps it (mobs/textures/), else saved inside the .bbmodel
-    (Blockbench's default), else a PNG of the texture's name beside it in mobs/models/."""
+def texture_name(texture):
     name = os.path.basename(texture.get("name") or "")
-    if not name.lower().endswith(".png"):
-        name += ".png"
-    swaps = mob.get("textures", {})
-    swap = swaps.get(name, swaps.get(name[:-4]))
-    if swap is not None:
-        path = os.path.join(RECOLOURS, swap)
-        if not os.path.exists(path):
-            raise ModelError("%s: swaps %s for %s, which isn't in mobs/textures/" % (mob["name"], name, swap))
-        return Image.open(path).convert("RGBA")
+    return name if name.lower().endswith(".png") else name + ".png"
+
+
+def model_texture(texture, mob):
+    """A texture's own pixels: saved inside the .bbmodel (Blockbench's default), else a PNG of its name beside it in
+    mobs/models/."""
+    name = texture_name(texture)
     source = texture.get("source") or ""
     if source.startswith("data:") and "," in source:
         return Image.open(io.BytesIO(base64.b64decode(source.split(",", 1)[1]))).convert("RGBA")
@@ -447,10 +463,38 @@ def texture_image(texture, mob):
     return Image.open(path).convert("RGBA")
 
 
+def texture_image(texture, mob):
+    """A texture's pixels: the PNG the mob swaps it for ("textures", a path from mobs/models/ as "model" is), else the
+    model's own (model_texture). A swap is a recolour: it has the model's texture's size (else the build stops), since
+    the model's uvs read it as they read that; a different clear area only warns (a recolour may add or take away)."""
+    name = texture_name(texture)
+    swaps = mob.get("textures", {})
+    swap = swaps.get(name, swaps.get(name[:-4]))
+    if swap is None:
+        return model_texture(texture, mob)
+    path = os.path.normpath(os.path.join(SOURCES, swap))
+    if not os.path.exists(path):
+        raise ModelError("%s: swaps %s for %s, which isn't there (paths are from mobs/models/)" % (mob["name"], name, swap))
+    image = Image.open(path).convert("RGBA")
+    own = model_texture(texture, mob)
+    if image.size != own.size:
+        raise ModelError("%s: swaps %s (%d x %d) for %s, which is %d x %d; a swapped texture has its layout and size"
+                         % (mob["name"], name, own.width, own.height, swap, image.width, image.height))
+    differ = int(np.count_nonzero((np.asarray(image)[..., 3] > 0) != (np.asarray(own)[..., 3] > 0)))
+    if differ:
+        print("  warning: %s: %s is clear in %d texels where %s isn't, or the other way" % (mob["name"], swap, differ, name))
+    return image
+
+
 def check(d, mob):
     """What in the model the conversion, or an older Minecraft, can't take (errors), and what it plays other than as
     drawn in Blockbench (warnings)."""
     errors, warnings = [], []
+    # a swap must name one of the model's textures, or the mob would quietly draw in the model's own colours
+    names = {texture_name(t) for t in d.get("textures", [])}
+    for swapped in mob.get("textures", {}):
+        if swapped not in names and swapped + ".png" not in names:
+            errors.append("\"textures\" swaps %s, which the model has no texture called (it has %s)" % (swapped, ", ".join(sorted(names)) or "none"))
     elements = {e["uuid"]: e for e in d.get("elements", [])}
     owner, bones = {}, [0]
     names = {g["uuid"]: g.get("name") or g["uuid"] for g in d.get("groups", [])}
