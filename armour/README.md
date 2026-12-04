@@ -300,6 +300,64 @@ How far each part moves is a constant in `.github/scripts/armour_stitch.py`: `CA
 3. **Entry:** a line in `capes.json` with the item's own number from the plugin.
 4. **Check it** (section 5): walk, and turn round it.
 
+## 4c. Poses: poses.json
+
+A posed NPC (sitting, kneeling, on a chair) is a player NPC riding an invisible armour stand (the plugin's
+sitting trait) whose skin carries a pose's id in its top-left corner: pixel (0,0) is 80, 79, 83 and pixel (1,0)
+is 2 (the marker's version), the kind (0 wide arms, 1 slim) and the pose's id, all opaque. Any other skin draws
+as Minecraft draws it. Its worn armour carries the same id in its dye (`poses.py`'s `dye()`, layout 3: the item's
+tile, 0 to 255, and what it carries by its place in the gloves', amulets' or capes' list, 255 for none). A posed
+NPC always wears all three leather pieces (a bare tile, chest 94, legs 115, boots 48, where it wears none): the
+gloves ride on the chestplate, the amulet on the leggings, the cape on the boots.
+
+Its armour is drawn posed by a second stitch, `armour_posed` (`poses.py` writes it, `armour_stitch.py` puts it
+beside the armour stitch): one side face of each piece's part becomes a card, and the card traces that part's
+armour (its model, or a flat look on the box, the gloves on the forearms, the amulet on the chest) through both
+halves of a bent limb, as the skin is traced. A cape hangs from the shoulders as a standing wearer's does and stops
+at the ground. A chestplate's model is cut off at the waist (so a fauld doesn't cut into seated thighs), and flat
+looks are drawn without their skirt flare or longer torso. A model's faces are drawn (in depth) 0.3 pixels further
+out than modelled: many looks lie closer to the body than the skin's outer layer (0.25 out), which would otherwise
+show through them wherever it is opaque, a coloured sleeve over a platebody's arm. Wherever the skin isn't traced (a shader pack, an
+inventory's preview, a device without quad corners, a pose this pack doesn't define) the pieces draw as ordinary
+worn armour, sitting as Minecraft sits a rider.
+
+Its head item (a hood, hat or helm: any item in `run/helmet.txt` with a model of its own elements) can't be traced
+like armour, so Minecraft draws it posed itself: a second invisible armour stand, a marker at the NPC's location and
+yaw, wears a copy of the item whose head display puts it where the pose puts the head, turned with it
+(`.github/scripts/posed_heads.py`). The NPC wears another copy, every face tinted so the dye reaches it. Both are dyed
+with what they are and the pose (white but for a few low bits); where the skin is traced the item shader shows the
+stand's copy and hides the NPC's, anywhere else the other way round, so the stand's copy's textures are dormant (all
+but clear) for any renderer without the pack's shaders. An item that isn't in the list, or whose model is a flat
+icon (bunny ears, a chicken head, a mime mask, the real Robin hood hat), sits where Minecraft puts a rider's head.
+
+`poses.json` lists the poses. Each has an `id` (0 to 63: what the skin carries, so never renumber or reuse one;
+add a new pose with a new id), a `name` and a `description`, and for any of the six parts (`head`, `body`,
+`right_arm`, `left_arm`, `right_leg`, `left_leg`) a `rotation` in degrees (x, y, z, as Blockbench and Minecraft
+turn a part: z, then y, then x; y runs down, the front is -z) and an `offset` in pixels from where the part
+stands. Arms and legs bend at the elbow and knee: `bend` in degrees (knees positive, elbows negative, at most
+140) and `twist`, which turns the limb about its own length first, and so the way its joint bends. A part left
+out stands. Offsets are from a player standing on the NPC's block: a part 10 pixels down sits on the ground.
+
+`chair` sits on a seat half a block high (a stair's step or a bottom slab) on the NPC's block, at its front edge:
+Minecraft's legs are too short to rest level on a seat that high with the feet on the floor, so the thighs slope down
+from the seat's edge (half a block up, 0.06 block in front of the NPC's position) to the knees, and the feet stand on
+the NPC's block. Place a chair NPC 0.06 block behind the seat's front face, facing out over it.
+
+The build puts the poses into the entity shaders of every release (`build_shaders.py`, which traces the posed
+model in the fragment shader, and marks the shaders the armour may be posed in), into the `armour_posed` stitch
+(`build_armour.py`), the head items' copies (`posed_heads.py`, which `count_icons.py` lists on leather horse armour),
+and writes `run/poses.json` for the plugin (the poses' ids and names, the marker, the dye's layout, the order of the
+gloves', amulets' and capes' lists, which a posed piece's dye counts by, and each head item's copies by its number). To stamp a
+pose into a 64x64 skin, and to check everything offline:
+
+```
+python .github/scripts/poses.py --skin in.png out.png --pose seated [--kind wide|slim]
+python .github/scripts/check_poses.py          the file, the marker, the dye, the skin's tracer and the posed
+                                               armour's (every armour vertex, cards, rays), offline
+```
+
+The posed armour's GLSL is in `.github/scripts/glsl/armour_posed_*.glsl`; its tables come from `poses.py`.
+
 ## 5. Seeing it
 
 Pushing to the pack's `master` builds and releases it; reload the resource pack in game.

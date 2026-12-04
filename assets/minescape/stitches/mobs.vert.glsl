@@ -1,21 +1,26 @@
 // MineScape's animated mobs (.github/scripts/build_mobs.py, mobs/animated.json): a mob is an item on an
-// armour stand's head whose texture is a sprite carrying its animations, S x S (256, 512 or 1024), wherever the
-// atlas put it: the faces from the top, the 2 x 2 block at each of a face's corners saying in its low bits which face
-// it is, how big the sprite is and where in it that corner sits; a header in the bottom row (the magic at both ends,
-// where the clips and keyframes start, the bone count, the head display's scale); the records up from it. Each vertex
-// finds the sprite from its own uv, works out how the model was turned and scaled where it is drawn, and poses its
-// bone as the clip the item's dye names has it at this tick. Anything else drawn with these shaders has no magic where
-// its corners say and is left as it is.
+// armour stand's head whose texture is a sprite carrying its animations, S x S (a multiple of 64 up to 1024), wherever
+// the atlas put it: from the top each face's 4 x 4 id block, the 2 x 2 block at each of its corners saying in its low
+// bits which face it is, how big the sprite is and where in it that corner sits, and the texels the faces draw, each
+// set once however many faces draw it; a header in the bottom row (the magic at both ends, where the clips and
+// keyframes start, the bone count, the head display's scale); the records up from it. A face's model uv covers its id
+// block: each vertex finds the sprite from its own uv, points its uv at the face's texels (always, so a face draws
+// them still or posed), works out how the model was turned and scaled where it is drawn, and poses its bone as the
+// clip the item's dye names has it at this tick. Anything else drawn with these shaders has no magic where its corners
+// say and is left as it is.
 //
 // How the model was turned: where the program can share a quad's corners (subgroup shuffles), from two edges of the
 // face at rest and as drawn. Where it can't (26.3: its OpenGL backend can't take shuffles), a mob stands upright and
 // only turns about the vertical, so its turn is the one that takes the face's rest normal to the drawn one and the
 // model's up to the world's; 26.3's models are drawn with every cube tilted (build_mobs.py's TILT) so that no face
-// points straight up or down, and each vertex is put back where the untilted model, posed, has it.
+// points straight up or down, and each vertex is put back where the untilted model, posed, has it. A menu slot's draw
+// there isn't upright: its turn is the screen's own, which is known (slotDraw).
 
 const int MARK = 254;
-const ivec3 MAGIC = ivec3(77, 66, 51);
-const int FACE_TEXELS = 20;
+const ivec3 MAGIC = ivec3(77, 66, 52);
+const int FACE_TEXELS = 28;
+// a face record's uvs of its texels are in this many parts of a texel
+const float CONTENT_UNIT = 16384.0;
 const int KEY_TEXELS = 5;
 const int LOOP = 1;
 const int ONCE = 2;
@@ -26,6 +31,13 @@ const float INSET = 0.125;
 const float INSET_SLACK = 0.05;
 // an armour stand draws its head item at 0.625 of a block per 16 units, times the head display's scale
 const float HEAD_ITEM = 0.625 / 16.0;
+// a screen's display turns every mob's icon by this (build_mobs.py's GUI_TURN, 30 then 45 degrees, x then y), and
+// draws it into its slot of the screen's atlas of items flipped upside down (GuiItemAtlas: scale(s, -s, s))
+const mat3 GUI_TURN = mat3(1.0, 0.0, 0.0, 0.0, 0.8660254, 0.5, 0.0, -0.5, 0.8660254)
+    * mat3(0.70710678, 0.0, -0.70710678, 0.0, 1.0, 0.0, 0.70710678, 0.0, 0.70710678);
+const mat3 SLOT_FLIP = mat3(1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0);
+// the biggest gui scale a slot is looked for at (a slot is 16 pixels of the atlas a gui scale)
+const int MOST_GUI_SCALE = 16;
 
 ivec4 texel(ivec2 p) {
     return ivec4(round(stitch_texel_fetch(p) * 255.0));
@@ -47,8 +59,9 @@ int number(ivec4 t) {
 // The face a vertex is a corner of, from its own uv: an eighth of a texel in from its face's edges, so its texel is
 // the face's corner texel and the side of it the uv sits says which corner. The 2 x 2 block in from that corner holds
 // in the low 3 bits of its red, green and blue (9 bits each: the corner's own, the one beside it, the one under or
-// over it, the one across) the face's number (12 bits), the sprite's size (2) and the corner texel's own place in the
-// sprite (10 across, 10 down); with that the sprite's top left in the atlas. False where it isn't a mob's.
+// over it, the one across) the face's number (12 bits), the sprite's size (4: 64 * (code + 1)) and the corner texel's
+// own place in the sprite (10 across, 10 down); with that the sprite's top left in the atlas. False where it isn't a
+// mob's.
 bool faceAt(vec2 uv, ivec2 atlas, out int face, out int size, out ivec2 origin, out ivec2 local) {
     face = 0;
     size = 0;
@@ -73,11 +86,10 @@ bool faceAt(vec2 uv, ivec2 atlas, out int face, out int size, out ivec2 origin, 
     }
     int low = bits[0] | (bits[1] << 9) | (bits[2] << 18);
     face = low & 4095;
-    int sizeCode = (low >> 12) & 3;
-    size = 256 << sizeCode;
-    local = ivec2((low >> 14) & 1023, ((low >> 24) | (bits[3] << 3)) & 1023);
+    size = 64 * (((low >> 12) & 15) + 1);
+    local = ivec2((low >> 16) & 1023, ((low >> 26) | (bits[3] << 1)) & 1023);
     origin = p - local;
-    return sizeCode < 3 && all(greaterThanEqual(origin, ivec2(0))) && all(lessThanEqual(origin + size, atlas))
+    return all(greaterThanEqual(origin, ivec2(0))) && all(lessThanEqual(origin + size, atlas))
         && magic(origin + ivec2(0, size - 1)) && magic(origin + ivec2(size - 1));
 }
 
@@ -102,6 +114,12 @@ vec3 restAt(ivec2 origin, int size, int face, int k, bool tilted) {
     ivec4 a = record(origin, size, at);
     ivec4 b = record(origin, size, at + 1);
     return vec3(a.r * 256 + a.g, a.b * 256 + b.r, b.g * 256 + b.b) / 512.0 - 32.0;
+}
+
+// Where the face's texels are (in the sprite, in texels) at one of its id block's corners.
+vec2 texelsAt(ivec2 origin, int size, int face, int k) {
+    int at = face * FACE_TEXELS + 20 + 2 * k;
+    return vec2(number(record(origin, size, at)), number(record(origin, size, at + 1))) / CONTENT_UNIT;
 }
 
 vec4 keyRotation(ivec2 origin, int size, int at) {
@@ -159,6 +177,35 @@ void pose(ivec2 origin, int size, int clips, int keys, int bones, int bone, int 
     grow = mix(keyScale(origin, size, k0), keyScale(origin, size, k1), k);
 }
 
+// A menu slot's draw of a mob on 26.3. From 1.21.6 a screen draws an item into its own slot of an atlas of items, an
+// orthographic one: the vertex is at the slot's middle plus s * SLOT_FLIP * (the gui display's translation, turn and
+// scale of the model, about its middle), s the slot's size (16 a gui scale), the slot a whole number of slots in. With
+// the display (build_mobs.py writes its scale and translation into the sprite's header) and this vertex's place at rest,
+// only the slot's size is unknown: the one for which this vertex sits that many slots in, across and down, is it. A draw
+// that isn't a slot's (a mob on a head in the inventory's player preview, turned with the player) fits no size, or its
+// normal isn't the face's turned as a slot turns it, and is left as it is.
+bool slotDraw(vec3 position, vec3 normal, vec3 rest, vec3 restNormal, ivec2 origin, int header, out float pixels) {
+    pixels = 0.0;
+    float g = float(number(texel(origin + ivec2(5, header)))) / 4096.0;
+    vec2 shift = (vec2(number(texel(origin + ivec2(6, header))), number(texel(origin + ivec2(7, header)))) / 65536.0 - 128.0) / 16.0;
+    if (g <= 0.0 || dot(normalize(normal), normalize(SLOT_FLIP * GUI_TURN * restNormal)) < 0.999) {
+        return false;
+    }
+    vec3 a = vec3(shift, 0.0) + GUI_TURN * (g * (rest / 16.0 - 0.5));
+    float best = 1.0;
+    for (int i = 1; i <= MOST_GUI_SCALE; i++) {
+        float s = 16.0 * float(i);
+        vec2 slot = vec2(position.x / s - 0.5 - a.x, position.y / s - 0.5 + a.y);
+        vec2 off = abs(slot - floor(slot + 0.5));
+        float e = max(off.x, off.y);
+        if (e < best) {
+            best = e;
+            pixels = s;
+        }
+    }
+    return best < 0.01;
+}
+
 vec3 rotate(vec4 q, vec3 v) {
     return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
 }
@@ -213,6 +260,8 @@ void stitch_vertex(inout StitchVertex v) {
     bool moving = fading || posing(origin, size, clips, clip, since);
     int at = face * FACE_TEXELS;
     int k = cornerOf(origin, size, face, local);
+    // the face draws its texels, not its id block (the quad's corners, shared above, are its uvs as Minecraft gave them)
+    v.uv = (vec2(origin) + texelsAt(origin, size, face, k)) / vec2(atlas);
     vec3 rest = restAt(origin, size, face, k, false);
     mat3 turn;
     float scale;
@@ -233,12 +282,17 @@ void stitch_vertex(inout StitchVertex v) {
     vec3 e1 = corners[1] - corners[0];
     vec3 e3 = corners[3] - corners[0];
     scale = length(e1) / length(r1);
-    turn = frame(e1, e3) * transpose(frame(r1, r3));
+    // A screen from 1.20 mirrors what it draws (the pose that flips its y turns the vertices before they get here),
+    // and two edges can't tell a mirror from a turn: the frame as drawn then has its third axis the wrong way, every
+    // bone's move off a face's plane went the wrong way, and the model came apart in a menu slot
+    float hand = 1.0;
+#ifdef STITCH_HAS_ORIENTATION
+    hand = stitch_handedness();
+#endif
+    turn = frame(e1, e3) * mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, hand) * transpose(frame(r1, r3));
     here = rest;
     restNormal = transpose(turn) * v.normal;
 #elif defined(STITCH_HAS_ORIENTATION)
-    // upright, turned about the vertical: the turn that takes the tilted face's rest normal to its drawn one and the
-    // model's up to the world's, at the head display's scale; always, to untilt it
     vec3 t[4];
     vec3 u[4];
     for (int i = 0; i < 4; i++) {
@@ -246,14 +300,28 @@ void stitch_vertex(inout StitchVertex v) {
         u[i] = restAt(origin, size, face, i, false);
     }
     float sgn = (record(origin, size, at).g & 1) != 0 ? -1.0 : 1.0;
-    // Minecraft gives a face the normal of the axis nearest its own, which the tilt keeps level
-    vec3 n = sgn * cross(t[1] - t[0], t[3] - t[0]);
-    vec3 a = abs(n);
-    vec3 snapped = a.x >= a.z && a.x >= a.y ? vec3(sign(n.x), 0.0, 0.0) : a.z >= a.y ? vec3(0.0, 0.0, sign(n.z)) : vec3(0.0, sign(n.y), 0.0);
-    turn = frame(normalize(v.normal), stitch_up()) * transpose(frame(snapped, vec3(0.0, 1.0, 0.0)));
-    scale = HEAD_ITEM * float(number(texel(origin + ivec2(4, header)))) / 4096.0;
-    here = t[k];
     restNormal = sgn * normalize(cross(u[1] - u[0], u[3] - u[0]));
+    if (stitch_in_screen()) {
+        // a screen draws a mob by its model for screens, not tilted (build_mobs.py's SCREEN_MODELS): in a menu slot
+        // posed by the slot's own turn and size; anything else in a screen, or at rest, as it is
+        float pixels;
+        if (!moving || !slotDraw(v.position, v.normal, rest, restNormal, origin, header, pixels)) {
+            return;
+        }
+        turn = SLOT_FLIP * GUI_TURN;
+        scale = pixels * float(number(texel(origin + ivec2(5, header)))) / 4096.0 / 16.0;
+        here = rest;
+    } else {
+        // upright, turned about the vertical: the turn that takes the tilted face's rest normal to its drawn one and
+        // the model's up to the world's, at the head display's scale; always, to untilt it
+        // Minecraft gives a face the normal of the axis nearest its own, which the tilt keeps level
+        vec3 n = sgn * cross(t[1] - t[0], t[3] - t[0]);
+        vec3 a = abs(n);
+        vec3 snapped = a.x >= a.z && a.x >= a.y ? vec3(sign(n.x), 0.0, 0.0) : a.z >= a.y ? vec3(0.0, 0.0, sign(n.z)) : vec3(0.0, sign(n.y), 0.0);
+        turn = frame(normalize(v.normal), stitch_up()) * transpose(frame(snapped, vec3(0.0, 1.0, 0.0)));
+        scale = HEAD_ITEM * float(number(texel(origin + ivec2(4, header)))) / 4096.0;
+        here = t[k];
+    }
 #else
     return;
 #endif
