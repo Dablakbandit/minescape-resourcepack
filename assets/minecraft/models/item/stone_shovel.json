@@ -1,9 +1,15 @@
 {
-	"parent": "item/generated",
+	"parent": "item/handheld",
 	"textures": {
-		"layer0": "item/custom/stone_shovel/spells/home_teleport"
+		"layer0": "item/stone_shovel"
 	},
 	"overrides": [
+		{
+			"predicate": {
+				"damage": 0
+			},
+			"model": "ms:spells/home_teleport"
+		},
 		{
 			"predicate": {
 				"damage": 0.007575758
