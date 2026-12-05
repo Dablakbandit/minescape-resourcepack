@@ -4,22 +4,45 @@
 		"texture": "item/custom/stone_hoe/emptyexchange",
 		"particle": "item/custom/stone_hoe/emptyexchange"
 	},
-	"elements": [ 	 
+	"elements": [
 		{
 			"__comment": "Panel",
-			"from": [ -16, -16, 0 ],
-			"to": [ 32, 32, 0.001 ],
+			"from": [-16, -16, 0],
+			"to": [32, 16.5, 0.001],
 			"faces": {
-				"north": { "uv": [ 4, 4, 16, 16 ], "texture": "#texture" },
-				"south": { "uv": [ 4, 4, 16, 16 ], "texture": "#texture" }
+				"north": {"uv": [2.2857144, 2.9992433, 16, 15.999243], "texture": "#texture"}
+			}
+		},
+		{
+			"__comment": "Panel",
+			"from": [-16, -16, 0],
+			"to": [32, 32, 0.001],
+			"faces": {
+				"north": {"uv": [0.071428575, 0.1, 0.071428575, 0.1], "texture": "#texture"}
+			}
+		},
+		{
+			"__comment": "Panel",
+			"from": [-16, -16, 0],
+			"to": [32, 16.5, 0.001],
+			"faces": {
+				"south": {"uv": [2.2857144, 2.9992433, 16, 15.999243], "texture": "#texture"}
+			}
+		},
+		{
+			"__comment": "Panel",
+			"from": [-16, -16, 0],
+			"to": [32, 32, 0.001],
+			"faces": {
+				"south": {"uv": [0.071428575, 0.1, 0.071428575, 0.1], "texture": "#texture"}
 			}
 		}
 	],
 	"gui_light": "front",
 	"display": {
 		"gui": {
-			"translation":  [ -18, 18, 0 ],
-			"scale":  [ 1.1, 1.1, 0.0001 ]
+			"translation": [-18, 18, 0],
+			"scale": [1.1, 1.1, 0.0001]
 		}
 	}
 }

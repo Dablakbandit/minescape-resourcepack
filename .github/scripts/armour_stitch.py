@@ -23,7 +23,7 @@ VERTEX = """// MineScape armour looks. An armour sheet is a grid of 256x64 tiles
 // 256x128 armour texture (the rows below its head and hat, which no piece draws), its top right texel marked
 // (255, 0, 255; green 128 for the leggings'): alpha 1 a sheet, 2 an item's own tile (OptiFine's CIT,
 // its texels all but clear), 3 that tile's overlay (for shader packs only, hidden here). The dye carries
-// the item's tile, nine bits from bit 13; the tables give its sheet tile and its shape: leggings flared
+// the item's tile, eight bits from bit 13 (bit 21 above them low_detail()'s); the tables give its sheet tile and its shape: leggings flared
 // at the foot as a plateskirt (1) or robe (2); a chestplate lengthened below the waist.
 %(tables)s
 const vec2 SHEET_TILE = vec2(%(tile_w)d.0, %(tile_h)d.0);
@@ -154,15 +154,24 @@ void torso(int shape, vec2 uv, inout StitchVertex v) {
 
 // The item's tile from its dye, or 0 (the plain look) for leather MineScape doesn't define. Layout 1 is
 // worn armour's, with the gloves or amulet worn beside it in place of a count; layout 2 the same, its
-// wearer crouching (worn boots carry it for their cape); layout 3 a posed wearer's, its tile in eight bits
-// (poses.py).
+// wearer crouching (worn boots carry it for their cape); layout 3 a posed wearer's (poses.py). The tile is
+// eight bits in every layout: bit 21 is low_detail()'s in layouts 0 to 2, the pose's in layout 3.
 int item_tile(vec4 color) {
     ivec3 c = ivec3(round(color.rgb * 255.0));
     int dye = c.r << 16 | c.g << 8 | c.b;
     if ((dye >> 22) == 3) {
         return (dye >> 13) & 255;
     }
-    return dye != UNDYED && (dye >> 22) <= 2 ? (dye >> 13) & 511 : 0;
+    return dye != UNDYED && (dye >> 22) <= 2 ? (dye >> 13) & 255 : 0;
+}
+
+// Low detail, asked for per viewer: the plugin sets bit 21 of a worn piece's dye (layouts 0 to 2, ItemCount.LOW_DETAIL)
+// for a player with the setting on, and the piece draws its flat look on Minecraft's own boxes, nothing traced, and an
+// amulet it carries its flat look too. Never in layout 3, where the bit is the pose's.
+bool low_detail(vec4 color) {
+    ivec3 c = ivec3(round(color.rgb * 255.0));
+    int dye = c.r << 16 | c.g << 8 | c.b;
+    return dye != UNDYED && (dye >> 22) <= 2 && ((dye >> 21) & 1) != 0;
 }
 
 // The dye's layout as worn armour's: 1 worn, 2 worn and crouching, 0 anything else (leather never dyed,
@@ -283,6 +292,52 @@ const float CAPE_CROUCH_SHIFT = 5.2;
 const float CAPE_CROUCH_TURN = 0.5;
 const float CAPE_LEG_DEPTH = 12.2;
 
+#ifdef STITCH_HAS_VIEW_ROTATION
+// A tight card. This corner alone doesn't know how the limb is turned (its normal doesn't follow the limb's
+// pose either), only that the model lies within the sphere round it as far as the model reaches from it
+// (reach). Each corner finds the rectangle that sphere covers as the eye sees it, exactly, in the camera's
+// axes (the same for the quad's four corners: any axes would do while everything is ahead of them), and
+// takes that rectangle's corner for its own (SPREAD): every corner's rectangle covers the model, so the
+// card through the four covers it too. The round card's square was 1.4 times as wide as the sphere.
+// CARD_SCALE: a model pixel in blocks at its largest (a player's is PIXEL, a zombie's or an armour stand's
+// a sixteenth); CARD_PAD model pixels more all round; CARD_FAR the most across the view a rectangle reaches
+// (past any screen's edge), where the sphere reaches behind the eye or to its side; CARD_NEAR how near the
+// eye the card may come.
+const float CARD_SCALE = 1.0 / 16.0;
+const float CARD_PAD = 0.25;
+const float CARD_FAR = 8.0;
+const float CARD_NEAR = 0.1;
+
+// the camera's right, up and ahead in the position space: before 1.20.5 that space is the view's own
+mat3 card_axes() {
+#ifdef STITCH_HAS_POSITION_MODEL_SPACE
+    mat3 r = transpose(stitch_view_rotation());
+    return mat3(r[0], r[1], -r[2]);
+#else
+    return mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, -1.0));
+#endif
+}
+
+// this corner of the card round the sphere at it (from the eye) of radius r (blocks): x and y across over
+// the distance ahead, from the circles' tangents through the eye
+vec3 tight_card(vec3 at, vec3 eye, int corner, float r) {
+    mat3 axes = card_axes();
+    vec3 c = at - eye;
+    vec3 q = vec3(dot(c, axes[0]), dot(c, axes[1]), dot(c, axes[2]));
+    float near = q.z - r;
+    vec4 rect = vec4(-CARD_FAR, -CARD_FAR, CARD_FAR, CARD_FAR);
+    if (near >= CARD_NEAR) {
+        float d = q.z * q.z - r * r;
+        float kx = r * sqrt(q.x * q.x + d);
+        float ky = r * sqrt(q.y * q.y + d);
+        rect = clamp(vec4(q.x * q.z - kx, q.y * q.z - ky, q.x * q.z + kx, q.y * q.z + ky) / d, -CARD_FAR, CARD_FAR);
+    }
+    vec2 g = mix(rect.xy, rect.zw, SPREAD[corner] * 0.5 + 0.5);
+    // nearer the eye than any of the model, along the same rays
+    return eye + (axes[2] + axes[0] * g.x + axes[1] * g.y) * max(near * 0.98, CARD_NEAR);
+}
+#endif
+
 // amulet >= 0: that amulet's model (the leggings' second table, by its place in MS_AMULET_NUMBER) on the
 // leggings' body's top face alone, which sits inside the torso and is never seen; any other face is left.
 // cape >= 0 likewise: that cape's model (the boots' table past MS_CAPE_COLUMN) on the right leg's top face,
@@ -387,9 +442,22 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
         float lean = crouching ? CAPE_CROUCH_SHIFT + CAPE_CROUCH_TURN * (far + CAPE_LEG_DEPTH) : 0.0;
         reach = length(local) + far + lean;
     }
-    float radius = reach * PIXEL;
     vec3 eye = eye_at();
     vec3 at = v.position;
+#ifdef STITCH_HAS_VIEW_ROTATION
+    // as far as the model reaches from this corner: no further than its sphere's far side, nor than its box's
+    // farthest corner (a cape's or an amulet's, the sphere's alone)
+    if (amulet < 0 && cape < 0) {
+        vec3 blo = decode_corner(stitch_texel_fetch(ivec2(3, row)));
+        vec3 bhi = decode_corner(stitch_texel_fetch(ivec2(4, row)));
+        reach = min(reach, length(max(abs(blo - local), abs(bhi - local))));
+    }
+    rt_orig = at;
+    rt_local = local;
+    v.position = tight_card(at, eye, corner, (reach + CARD_PAD) * CARD_SCALE);
+    return true;
+#else
+    float radius = reach * PIXEL;
     vec3 fromEye = at - eye;
     float d = length(fromEye);
     vec3 dir = fromEye / max(d, 1e-4);
@@ -402,6 +470,7 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
     // drawn nearer the eye (the same rays) by the model's reach, so every hit lies beyond the card
     v.position = eye + (fromEye + (right * SPREAD[corner].x + above * SPREAD[corner].y) * spread) * (max(d - radius, 0.06) / max(d, 1e-4));
     return true;
+#endif
 }
 #endif
 
@@ -478,6 +547,8 @@ void stitch_vertex(inout StitchVertex v) {
     bool own = mark > 2;
     int layer = own ? mark - 2 : mark;
     int look = item_tile(v.color);
+    // low detail: the flat look below, decided here for the whole piece (its dye), so no pixel of it is traced
+    bool low = low_detail(v.color);
     // what's worn with the armour, on the faces it covers: gloves on a chestplate's arms, an amulet on the
     // front of the leggings' body (by a point inside the face: corners 0 and 1 sit on its low v edge, 0 and 3
     // on its high u). Its sheet tile, else -1.
@@ -493,7 +564,7 @@ void stitch_vertex(inout StitchVertex v) {
 #if defined(STITCH_HAS_FRAGMENT_POSITION) && defined(STITCH_HAS_FRAGMENT_DEPTH) && defined(STITCH_HAS_VERTEX_INDEX)
     // an amulet in 3D where the tracer can draw it, its model traced on the leggings' body's top face, in
     // place of its flat look on the front
-    if (layer == 2 && !own && !stitch_in_screen()) {
+    if (layer == 2 && !own && !low && !stitch_in_screen()) {
         int amulet = worn_index(2, v.color);
         int top = u24(stitch_texel_fetch(ivec2(stitch_texture_size().x - 2, 0)));
         // one with no model (too many cubes for the tracer) keeps its flat look
@@ -504,7 +575,8 @@ void stitch_vertex(inout StitchVertex v) {
             }
         }
     }
-    // a cape, carried on the boots, traced from the right leg's top face in the body's own frame
+    // a cape, carried on the boots, traced from the right leg's top face in the body's own frame (in low detail too:
+    // it has no flat look to fall back on)
     if (layer == 1 && !own && !stitch_in_screen()) {
         int cape = cape_index(v.color);
         int top = u24(stitch_texel_fetch(ivec2(stitch_texture_size().x - 2, 0)));
@@ -517,7 +589,7 @@ void stitch_vertex(inout StitchVertex v) {
 #if defined(STITCH_HAS_FRAGMENT_POSITION) && defined(STITCH_HAS_FRAGMENT_DEPTH) && defined(STITCH_HAS_VERTEX_INDEX)
     // the tables are by item tile on a sheet, in column 0 on an item's own tile; a modelled part's faces
     // but the one its model is traced on would hide, and draw what's worn on them instead
-    if (!stitch_in_screen() && trace_card(layer, own ? 0 : look, -1, -1, v)) {
+    if (!low && !stitch_in_screen() && trace_card(layer, own ? 0 : look, -1, -1, v)) {
         if (v.hidden && worn >= 0) {
             worn_only(layer, worn, v);
         }
@@ -1080,7 +1152,7 @@ DEFINITION = {
     "requires": ["vertex_corner", "texture_size", "orientation"],
     # quad_corners is never read (nothing calls stitch_quad_corners()), but up to 26.2 Stitch enables the base
     # vertex (GL_ARB_shader_draw_parameters) only with it, and the vertex numbers count from that
-    "uses": ["quad_corners", "vertex_index", "fragment_position", "fragment_depth", "eye_position"],
+    "uses": ["quad_corners", "vertex_index", "fragment_position", "fragment_depth", "eye_position", "view_rotation"],
     "passes": ["main", "shadow"],
 }
 

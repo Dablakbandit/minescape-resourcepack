@@ -259,12 +259,14 @@ def controller(identifier, clip_ids):
     return {"format_version": "1.10.0", "animation_controllers": {identifier: {"initial_state": "default", "states": states}}}
 
 
-def build_mob(mob, out):
-    """One animated mob or prop: geometry, texture, animations, controller and client entity. Returns its contract entry."""
+def build_mob(mob, out, shared=None):
+    """One animated mob or prop: geometry, texture, animations, controller and client entity. Returns its contract entry.
+    shared: the mobs built so far by name (what a texture variant of one reuses), which this adds to."""
     name = mob["name"]
     path = os.path.join(build_mobs.SOURCES, mob["model"])
-    with open(path, encoding="utf-8") as f:
-        d = json.load(f)
+    # its hitbox cubes taken out (never drawn), as build_mobs.py takes them
+    d = build_mobs.load_model(path)
+    boxes = d.pop(build_mobs.HITBOX_KEY)
     errors, _ = build_mobs.check(d, mob)
     if errors:
         raise build_mobs.ModelError("\n".join("%s: %s" % (name, e) for e in errors))
@@ -353,15 +355,29 @@ def build_mob(mob, out):
     extent = hi - lo
     half_x, half_z, height = 0.4 * extent[0] * blocks_per_unit, 0.4 * extent[2] * blocks_per_unit, max(0.1, hi[1] * blocks_per_unit)
     hitbox = [0, 0, 0, 0, 0, 0] if anchored else [rnd(-half_x, 2), 0, rnd(-half_z, 2), rnd(half_x, 2), rnd(height, 2), rnd(half_z, 2)]
+    if boxes and not anchored:
+        # the model's hitbox cube, exactly as build_mobs.py turns it into the plugin's (run/mobs.json)
+        _, _, _, _, jf, jshift, jcentring = build_mobs.placement(d, mob)
+        hitbox = build_mobs.cube_hitbox(boxes, jf, jshift, jcentring, float(mob.get("scale", 1)))
 
     reach = max(abs(lo[0] + shift[0]), abs(hi[0] + shift[0]), abs(lo[2] + shift[2]), abs(hi[2] + shift[2])) / 16.0
     bounds = (2 * reach + 1, max(1.0, hi[1] / 16.0 + 1), hi[1] / 32.0)
     identifier = "%s:mob_%s" % (NAMESPACE, name)
     geo_id = "geometry.%s.mob.%s" % (NAMESPACE, name)
     geo, sheet = geometry(geo_id, bones, atlas, bounds)
-    write_json(os.path.join(out, "models", "entity", NAMESPACE, "mob_%s.geo.json" % name), geo)
     texture = "textures/entity/%s/mobs/%s" % (NAMESPACE, name)
     save_png(os.path.join(out, texture + ".png"), sheet)
+    shared = {} if shared is None else shared
+    base = shared.get(mob.get("base"))
+    if base is not None and json.dumps(geo).replace(geo_id, base["geo_id"]) == json.dumps(base["geo"]):
+        # a texture variant (build_mobs.py's "base"), its sheet laid out as its base's: only its texture is its own;
+        # it is drawn with its base's geometry, animations and controller
+        write_json(os.path.join(out, "entity", NAMESPACE, "mob_%s.entity.json" % name),
+                   client_entity(identifier, texture, base["geo_id"], base["animations"], ["controller"]), indent=1)
+        print("  %-26s %s's geometry and animations, its own %dx%d sheet" % (identifier, mob["base"], sheet.width, sheet.height))
+        return dict(base["entry"], identifier=identifier, name=name, hitbox=hitbox, scale=rnd(scale, 5),
+                    match={"item": "minecraft:leather_horse_armor", "custom_model_data": mob["custom_model_data"]})
+    write_json(os.path.join(out, "models", "entity", NAMESPACE, "mob_%s.geo.json" % name), geo)
 
     anim_file = {"format_version": "1.8.0", "animations": {}}
     entity_animations = {"controller": "controller.animation.%s.mob.%s" % (NAMESPACE, name)}
@@ -394,10 +410,13 @@ def build_mob(mob, out):
                client_entity(identifier, texture, geo_id, entity_animations, ["controller"]), indent=1)
     print("  %-26s %3d cubes, %2d bones, %d clips, %dx%d sheet, scale %.3f" % (identifier, len(d["elements"]), len(bones) - 1, len(clips),
                                                                             sheet.width, sheet.height, scale))
-    return {"identifier": identifier, "kind": "prop" if anchored else "mob", "name": name,
-            "match": {"item": "minecraft:leather_horse_armor", "custom_model_data": mob["custom_model_data"]},
-            "clips": {anim: cid for cid, anim, _ in clips}, "clip_max": max(clip_ids) if clip_ids else 0,
-            "hitbox": hitbox, "scale": rnd(scale, 5)}
+    entry = {"identifier": identifier, "kind": "prop" if anchored else "mob", "name": name,
+             "match": {"item": "minecraft:leather_horse_armor", "custom_model_data": mob["custom_model_data"]},
+             "clips": {anim: cid for cid, anim, _ in clips}, "clip_max": max(clip_ids) if clip_ids else 0,
+             "hitbox": hitbox, "scale": rnd(scale, 5)}
+    if "base" not in mob:
+        shared[name] = {"geo": geo, "geo_id": geo_id, "animations": entity_animations, "entry": entry}
+    return entry
 
 
 # ---- the whole -----------------------------------------------------------------------------------------------------
@@ -414,10 +433,10 @@ def build(pack_dir, out_dir, frames=(), frame_items=None):
     pack_dir = os.path.abspath(pack_dir)
     print("Bedrock entities -> %s" % pack_dir)
     write_json(os.path.join(pack_dir, "render_controllers", "%s.render_controllers.json" % NAMESPACE), render_controllers(), indent=1)
-    entities, failed = [], []
+    entities, failed, shared = [], [], {}
     for mob in build_mobs.definitions():
         try:
-            entities.append(build_mob(mob, pack_dir))
+            entities.append(build_mob(mob, pack_dir, shared))
         except build_mobs.ModelError as e:
             failed.append(str(e))
     if failed:

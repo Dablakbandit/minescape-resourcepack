@@ -103,6 +103,9 @@ ITEM_MODELS = os.path.join(ASSETS, "minecraft", "models", "item")
 CACHE = os.path.join(ROOT, "cache")
 ICON_CACHE = os.path.join(CACHE, "bedrock", "icons")
 ARMOUR_SOURCE = os.path.join(ROOT, "armour")
+# the cut menu pictures' models without the UV shrink's shift (crop_overlays.py's OVERLAY), read before the base's
+import crop_overlays  # noqa: E402
+UNSHIFTED = os.path.join(ROOT, crop_overlays.OVERLAY, "assets")
 OUT = os.path.join(ROOT, "build", "bedrock")
 PACK = os.path.join(OUT, "pack")
 
@@ -379,6 +382,10 @@ def load_model(ref, vanilla=False):
     while cur and cur not in seen:
         seen.add(cur)
         path = model_path(cur, vanilla_assets() if vanilla == "jar" else None)
+        # a cut menu picture's model as 1.21.11 on reads it: Bedrock has no UV shrink to undo (crop_overlays.py)
+        unshifted = model_path(cur, UNSHIFTED)
+        if vanilla != "jar" and os.path.exists(unshifted):
+            path = unshifted
         if not os.path.exists(path) and vanilla:
             path = model_path(cur, vanilla_assets())
         if not os.path.exists(path):

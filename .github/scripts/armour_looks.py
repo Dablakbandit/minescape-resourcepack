@@ -1,7 +1,7 @@
 """How each leather armour item looks worn, for the armour shader (see build_shaders.py).
 
 armour/chest.json, armour/legs.json and armour/boots.json at the pack's root define every armour item
-of that piece: its custom model data (10000 + its tile, 1 to 511), the look it wears (a Blockbench model
+of that piece: its custom model data (10000 + its tile, 1 to 255), the look it wears (a Blockbench model
 armour/models/<piece>/<name>.bbmodel, whose texture <name>.png is the flat look, or plain), any of that
 model's textures it swaps for an image of its own ("textures", replaced()), the colour that look is dyed
 where it is grey, its inventory icon (count_icons.py colours it the same) and its
@@ -9,7 +9,7 @@ shape. build_armour.py bakes each item's look in its colour into a tile of the a
 tables here tell the shader which sheet tile each item's tile is, and its shape; items that look the
 same share a sheet tile.
 
-The plugin puts an item's tile in its dye, (dye >> 13) & 511 (ItemCount); the shader draws that tile
+The plugin puts an item's tile in its dye, (dye >> 13) & 255 (ItemCount; bit 21 above it is the low-detail switch); the shader draws that tile
 as it is, coloured already, and for skirts and robes hangs the leggings from the waist. Tile 0 is the
 plain look dyed by the dye itself: leather the plugin doesn't define.
 
@@ -27,6 +27,9 @@ TORSO_NONE = 0
 
 # An item's tile, 0 to 511 (the dye's nine bits); its custom model data is 10000 + it.
 TILES = 512
+# The tiles an armour item may have: the dye's bit 21, the ninth tile bit, is the low-detail switch
+# (armour_stitch.py's low_detail()), so a worn piece's tile is 1 to 255, as a posed piece's already is.
+WORN_TILES = 256
 CUSTOM_MODEL_DATA = 10000
 # A look: one armour texture at the pack's 256x128 (Minecraft's 64x32 layout, four texels a pixel).
 TILE = (256, 128)
@@ -123,8 +126,9 @@ def items(piece):
     for entry in json.load(open(path, encoding="utf-8"))["items"]:
         where = "%s.json %s" % (piece, entry.get("name", entry.get("custom_model_data")))
         tile = entry["custom_model_data"] - CUSTOM_MODEL_DATA
-        if not 1 <= tile < TILES:
-            raise ValueError("%s: custom model data is %d to %d" % (where, CUSTOM_MODEL_DATA + 1, CUSTOM_MODEL_DATA + TILES - 1))
+        if not 1 <= tile < WORN_TILES:
+            raise ValueError("%s: custom model data is %d to %d (the dye's bit 21 is the low-detail switch)"
+                             % (where, CUSTOM_MODEL_DATA + 1, CUSTOM_MODEL_DATA + WORN_TILES - 1))
         if tile in found:
             raise ValueError("%s: custom model data %d is %s's already" % (where, entry["custom_model_data"], found[tile]["name"]))
         look = plain_file(piece) if entry["look"] == "plain" else look_file(piece, entry["look"], replaced(piece, entry, where))

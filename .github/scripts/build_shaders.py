@@ -1398,8 +1398,10 @@ def main():
     import build_mobs
     # and the models as drawn, for the clients that take their rotations (legacy_models.py)
     import legacy_models
+    # and the cropped GUI overlays' models without the UV shrink's shift, for 1.21.11 on (crop_overlays.py)
+    import crop_overlays
     for directory, first, final in ([m[:3] for m in armour_looks.CIT_MATCH] + armour_looks.MODEL_OVERLAYS + build_mobs.OVERLAYS
-                                    + legacy_models.OVERLAYS):
+                                    + legacy_models.OVERLAYS + crop_overlays.OVERLAYS):
         if directory:
             final = final or last
             entries.append({"formats": {"min_inclusive": first, "max_inclusive": final},
