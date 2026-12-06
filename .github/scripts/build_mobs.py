@@ -60,7 +60,7 @@ is drawn a block a 16 of its units (it takes no scale): it reaches at most 60 un
 The hitbox: a cube named "hitbox" (any case, anywhere in the outliner), or the cubes in a bone named "hitbox" (as
 ModelEngine models mark theirs), is where the mob is clicked and hit. Move and resize it in Blockbench as the mob
 should be clicked, standing as the mob stands at rest: run/mobs.json gets the box around it in blocks about the
-stand's feet, at the mob's scale ("drop" leaves it where it is), with "hitbox_modelled": true. It is never drawn,
+stand's feet, at the mob's scale and lowered by its "drop" as the model is, with "hitbox_modelled": true. It is never drawn,
 fitted, centred, animated or packed, on Java or Bedrock (bedrock_entities.py takes it out the same way), and a cube's
 own rotation is ignored. Without one the hitbox is fitted to the model: its height, and 0.8 of its width and length
 at rest, about its middle. add_hitboxes.py gives a model that has none a cube that hits as before.
@@ -109,8 +109,11 @@ SIZES = tuple(range(64, 1025, 64))
 END = {"loop": LOOP, "hold": HOLD, "once": ONCE}
 BLEND = 4
 # where a mob's feet are under an armour stand's head: a model point at y g shows at the head's
-# translation + scale * (g - 8) units, which is this for the ground
-GROUND = -38.8
+# translation + scale * (g - 8) units, which is this for the ground. The stand's head turns 1.4385 blocks above its
+# feet (the body is drawn from 1.501 up, its head part 1/16 below that), and a head item is drawn from 0.25 above
+# that, 0.625 of a block per 16 units: -(1.501 - 1/16 + 0.25) * 16 / 0.625. (It was -38.8, which stood every mob
+# 0.173 of a block up; the drops measured then made up for it, and a mob given none floated.)
+GROUND = -(1.501 - 1 / 16 + 0.25) * 16 / 0.625
 # an armour stand draws its head item at 0.625 of a block per 16 units, times the head display's scale
 HEAD_ITEM = 0.625 / 16
 # how far in from a face's edges its uv sits, in texels: a mob's mark (see the top)
@@ -807,19 +810,31 @@ def _hitbox_frame(f, shift, centring, scale):
     return origin, HEAD_ITEM * scale
 
 
-def cube_hitbox(cubes, f, shift, centring, scale):
+def dropped(box, drop):
+    """A hitbox (blocks about the stand's feet) moved down by the mob's drop, as its model is drawn; its bottom kept out
+    of the ground where the box was on or above it (a sunk model is still clicked from the ground up)."""
+    if not drop:
+        return box
+    bottom = box[1] - drop
+    if bottom < 0 <= box[1]:
+        bottom = 0.0
+    return [box[0], round(bottom, 2) + 0.0, box[2], box[3], round(box[4] - drop, 2) + 0.0, box[5]]
+
+
+def cube_hitbox(cubes, f, shift, centring, scale, drop=0.0):
     """The hitbox (blocks about the stand's feet, to 0.01) of a model's hitbox cubes: the box around them as they are
-    in the model (a cube's own rotation is ignored), placed where the model is drawn."""
+    in the model (a cube's own rotation is ignored), placed where the model is drawn: drop lowers it with the model
+    (Java's; Bedrock draws no drop and gives none)."""
     lo = np.min([c["from"] for c in cubes] + [c["to"] for c in cubes], axis=0)
     hi = np.max([c["from"] for c in cubes] + [c["to"] for c in cubes], axis=0)
     origin, block = _hitbox_frame(f, shift, centring, scale)
     a = (f * np.array(lo, float) + shift - origin) * block
     b = (f * np.array(hi, float) + shift - origin) * block
-    return [round(float(v), 2) + 0.0 for v in (*a, *b)]
+    return dropped([round(float(v), 2) + 0.0 for v in (*a, *b)], drop)
 
 
 def hitbox_cube(box, f, shift, centring, scale):
-    """cube_hitbox the other way: a hitbox in blocks as a cube's from and to, in the model's units."""
+    """cube_hitbox the other way (with no drop): a hitbox in blocks as a cube's from and to, in the model's units."""
     origin, block = _hitbox_frame(f, shift, centring, scale)
     a = (np.array(box[:3], float) / block + origin - shift) / f
     b = (np.array(box[3:], float) / block + origin - shift) / f
@@ -1117,8 +1132,9 @@ def build(mob, write=True):
     else:
         scale = float(mob.get("scale", 1))
     assert 0 < scale <= 4, "%s: a display scale is at most 4" % name
-    # how far the model stands above the ground at rest as drawn, in blocks, to bring it down by (measured in game:
-    # a model's bones rarely put its feet exactly at its origin); a translation unit on the head is HEAD_ITEM blocks
+    # how far below the stand's feet the model's origin (y 0) is drawn, in blocks: 0 stands a model whose feet are at
+    # its origin on the ground; more sinks it, less (negative) raises it, as for a mob that hovers as its static model
+    # did; a translation unit on the head is HEAD_ITEM blocks
     drop = float(mob.get("drop", 0))
     sprite.display_scale = scale
     # A screen shows a mob playing its idle (else its walking), as the bestiary and the pets menu dye it, never its
@@ -1168,10 +1184,11 @@ def build(mob, write=True):
     half_z = 0.4 * (box_hi[2] - box_lo[2]) * block
     height = (box_hi[1] - ground) * block
     fitted_box = [float(v) for v in (-half_x, 0, -half_z, half_x, height, half_z)]
+    # both where the model is drawn, so lowered or raised with it by its drop (the name above it stands at the top)
     if boxes:
-        hitbox = cube_hitbox(boxes, f, shift, centring, scale)
+        hitbox = cube_hitbox(boxes, f, shift, centring, scale, drop)
     else:
-        hitbox = [round(v, 2) for v in fitted_box]
+        hitbox = dropped([round(v, 2) for v in fitted_box], drop)
     print("%s (%d): %d bones, %d faces (%d inside their own bone left out), %d x %d sprite, hitbox %s%s"
           % (name, mob["custom_model_data"], len(bones), len(faces), culled, size, size, hitbox, " (its cube)" if boxes else ""))
     played = {}
