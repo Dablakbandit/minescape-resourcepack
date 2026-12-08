@@ -1,5 +1,5 @@
 {
-  "_about": "Animated mobs: each an item on an armour stand's head, leather horse armour with this custom model data (from 100001, above every item's), its model a Blockbench model in mobs/models/ whose animations the item shader plays (build_mobs.py bakes them into the model's texture, the mobs stitch plays them). The item's dye names the clip, by the ids here, and when it started. clips are by the model's animation names; end is how a clip ends where the model's own loop setting isn't what the mob wants (loop, once: back to rest, hold: its last frame). scale is the model's size on the stand's head (at most 4); drop lowers it by that many blocks, so its feet meet the ground (measured in game). textures swaps the model's textures, by their names in it, for other PNGs of the same layout (paths from mobs/models/): the same model and animations in other colours (see _variants). The release publishes mobs.json (each mob's custom model data, clip ids, ticks and a hitbox fitted to the model), which the plugin reads: a mob type names its mob here in entity_info's animated.",
+  "_about": "Animated mobs: each an item on an armour stand's head, leather horse armour with this custom model data (from 100001, above every item's), its model a Blockbench model in mobs/models/ whose animations the item shader plays (build_mobs.py bakes them into the model's texture, the mobs stitch plays them). The item's dye names the clip, by the ids here, and when it started. clips are by the model's animation names; end is how a clip ends where the model's own loop setting isn't what the mob wants (loop, once: back to rest, hold: its last frame). scale is the model's size on the stand's head (at most 4); drop lowers it by that many blocks, so its feet meet the ground (or raises it, negative, for a mob that hovers); with none its model's y 0 stands on the ground. textures swaps the model's textures, by their names in it, for other PNGs of the same layout (paths from mobs/models/): the same model and animations in other colours (see _variants). The release publishes mobs.json (each mob's custom model data, clip ids, ticks and a hitbox fitted to the model), which the plugin reads: a mob type names its mob here in entity_info's animated.",
   "_skillcapes": "Skillcape emotes are props played the same way: skillcape_<skill>, <skill> the skill's name in lower case as the plugin has it (skillcape_attack, skillcape_ranged, skillcape_runecrafting, skillcape_construction), \"origin\": true and one clip, emote, which ends holding its last frame. The plugin stands it at the player's feet facing where they face, plays it once and takes it away. The player stands at the model's origin facing +z (a mob's front), their right hand on -x. origin keeps the model's origin over the stand, not its middle, and draws it a block a 16 units (no scale): within 60 units of the origin and 117 tall. A trimmed cape plays its cape's. These props are placeholders after OSRS's emotes, each as long as the cape's emote there (cooking's, smithing's and woodcutting's capped at 11.5 s: a clip that doesn't loop must be under 12 s, since it's timed from the game time mod 240 ticks).",
   "_variants": "Texture variants, as armour has looks: an entry with \"base\": \"<mob>\" and \"textures\": {\"<texture name in the base's model>\": \"<png, a path from mobs/models/ as model paths are>\"} is the base mob in other colours, under its own name and custom model data (the next free one), for a mob type's \"animated\". It takes its base's model, clips, scale, drop and hitbox (it may set scale, drop or the rest itself, not model or clips). A swapped texture has the model's texture's size and layout; the build stops if not. On Java each costs a sprite as big as its base's; on Bedrock only its texture.",
   "mobs": [
@@ -309,7 +309,7 @@
         "defend": 3,
         "magic": 4
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100026,
@@ -326,7 +326,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100027,
@@ -340,7 +340,7 @@
         "defend": 4,
         "ranged": 5
       },
-      "drop": 0.115
+      "drop": -0.058
     },
     {
       "custom_model_data": 100028,
@@ -353,7 +353,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.117
+      "drop": -0.056
     },
     {
       "custom_model_data": 100029,
@@ -366,7 +366,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100030,
@@ -379,7 +379,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.198
+      "drop": 0.025
     },
     {
       "custom_model_data": 100031,
@@ -392,7 +392,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100032,
@@ -409,7 +409,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.16
+      "drop": -0.013
     },
     {
       "custom_model_data": 100033,
@@ -426,7 +426,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100034,
@@ -443,7 +443,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100035,
@@ -457,7 +457,7 @@
         "defend": 4,
         "screech": 5
       },
-      "drop": 0.035
+      "drop": -0.138
     },
     {
       "custom_model_data": 100036,
@@ -470,7 +470,7 @@
         "defend": 3,
         "ranged": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100037,
@@ -482,7 +482,7 @@
         "melee": 2,
         "defend": 3
       },
-      "drop": 0.303
+      "drop": 0.13
     },
     {
       "custom_model_data": 100038,
@@ -495,7 +495,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.175
+      "drop": 0.002
     },
     {
       "custom_model_data": 100039,
@@ -512,7 +512,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100040,
@@ -529,7 +529,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100041,
@@ -542,7 +542,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.151
+      "drop": -0.022
     },
     {
       "custom_model_data": 100042,
@@ -560,7 +560,7 @@
         "defend": 5,
         "dragonfire": 6
       },
-      "drop": 0.082
+      "drop": -0.091
     },
     {
       "custom_model_data": 100043,
@@ -573,7 +573,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.11
+      "drop": -0.063
     },
     {
       "custom_model_data": 100044,
@@ -586,7 +586,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.001
+      "drop": -0.172
     },
     {
       "custom_model_data": 100045,
@@ -599,7 +599,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.093
+      "drop": -0.08
     },
     {
       "custom_model_data": 100046,
@@ -617,7 +617,7 @@
         "defend": 5,
         "dragonfire": 6
       },
-      "drop": 0.093
+      "drop": -0.08
     },
     {
       "custom_model_data": 100047,
@@ -636,7 +636,7 @@
         "magic": 6,
         "dragonfire": 7
       },
-      "drop": 0.105
+      "drop": -0.068
     },
     {
       "custom_model_data": 100048,
@@ -650,7 +650,7 @@
         "defend": 4,
         "magic": 5
       },
-      "drop": 0.128
+      "drop": -0.045
     },
     {
       "custom_model_data": 100049,
@@ -661,7 +661,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.128
+      "drop": -0.045
     },
     {
       "custom_model_data": 100050,
@@ -674,7 +674,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.117
+      "drop": -0.056
     },
     {
       "custom_model_data": 100051,
@@ -687,7 +687,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100052,
@@ -700,7 +700,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100053,
@@ -713,7 +713,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.129
+      "drop": -0.044
     },
     {
       "custom_model_data": 100054,
@@ -726,7 +726,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.011
+      "drop": -0.162
     },
     {
       "custom_model_data": 100055,
@@ -739,7 +739,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.081
+      "drop": -0.092
     },
     {
       "custom_model_data": 100056,
@@ -752,7 +752,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.128
+      "drop": -0.045
     },
     {
       "custom_model_data": 100057,
@@ -765,7 +765,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100058,
@@ -778,7 +778,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.221
+      "drop": 0.048
     },
     {
       "custom_model_data": 100059,
@@ -791,7 +791,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.186
+      "drop": 0.013
     },
     {
       "custom_model_data": 100060,
@@ -804,7 +804,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.164
+      "drop": -0.009
     },
     {
       "custom_model_data": 100061,
@@ -817,7 +817,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.128
+      "drop": -0.045
     },
     {
       "custom_model_data": 100062,
@@ -830,19 +830,19 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.046
+      "drop": -0.127
     },
     {
       "custom_model_data": 100063,
       "name": "giant_bat",
       "model": "../../assets/ms/models/mobs/bat/giant_bat.bbmodel",
-      "scale": 0.77,
+      "scale": 1.08,
       "clips": {
         "walking": 1,
         "melee": 2,
         "defend": 3
       },
-      "drop": -0.374
+      "drop": -0.445
     },
     {
       "custom_model_data": 100064,
@@ -855,7 +855,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.093
+      "drop": -0.08
     },
     {
       "custom_model_data": 100065,
@@ -868,7 +868,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.017
+      "drop": -0.156
     },
     {
       "custom_model_data": 100066,
@@ -885,7 +885,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.093
+      "drop": -0.08
     },
     {
       "custom_model_data": 100067,
@@ -898,7 +898,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.081
+      "drop": -0.092
     },
     {
       "custom_model_data": 100068,
@@ -911,7 +911,7 @@
         "defend": 3,
         "ranged": 4
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100069,
@@ -924,7 +924,7 @@
         "defend": 3,
         "ranged": 4
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100070,
@@ -942,7 +942,7 @@
         "defend": 5,
         "dragonfire": 6
       },
-      "drop": 0.105
+      "drop": -0.068
     },
     {
       "custom_model_data": 100071,
@@ -955,7 +955,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.117
+      "drop": -0.056
     },
     {
       "custom_model_data": 100072,
@@ -968,7 +968,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100073,
@@ -985,7 +985,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.128
+      "drop": -0.045
     },
     {
       "custom_model_data": 100074,
@@ -998,7 +998,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.175
+      "drop": 0.002
     },
     {
       "custom_model_data": 100075,
@@ -1011,7 +1011,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.186
+      "drop": 0.013
     },
     {
       "custom_model_data": 100076,
@@ -1024,7 +1024,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.175
+      "drop": 0.002
     },
     {
       "custom_model_data": 100077,
@@ -1042,7 +1042,7 @@
         "defend": 5,
         "dragonfire": 6
       },
-      "drop": 0.082
+      "drop": -0.091
     },
     {
       "custom_model_data": 100078,
@@ -1055,7 +1055,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100079,
@@ -1068,7 +1068,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.216
+      "drop": 0.043
     },
     {
       "custom_model_data": 100080,
@@ -1097,20 +1097,20 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.116
+      "drop": -0.057
     },
     {
       "custom_model_data": 100082,
       "name": "monkey",
       "model": "../../assets/ms/models/mobs/monkey/monkey.bbmodel",
-      "scale": 0.85,
+      "scale": 0.67,
       "clips": {
         "walking": 1,
         "idle": 2,
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.164
+      "drop": -0.009
     },
     {
       "custom_model_data": 100083,
@@ -1123,7 +1123,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100084,
@@ -1136,7 +1136,7 @@
         "defend": 3,
         "ranged": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100085,
@@ -1149,7 +1149,7 @@
         "defend": 3,
         "ranged": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100086,
@@ -1162,7 +1162,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.105
+      "drop": -0.068
     },
     {
       "custom_model_data": 100087,
@@ -1175,7 +1175,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.164
+      "drop": -0.009
     },
     {
       "custom_model_data": 100088,
@@ -1189,7 +1189,7 @@
         "defend": 4,
         "ranged": 5
       },
-      "drop": 0.181
+      "drop": 0.008
     },
     {
       "custom_model_data": 100089,
@@ -1202,7 +1202,7 @@
         "defend": 3,
         "ranged": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100090,
@@ -1215,7 +1215,7 @@
         "defend": 3,
         "ranged": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100091,
@@ -1228,7 +1228,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100092,
@@ -1241,7 +1241,7 @@
         "defend": 3,
         "magic": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100093,
@@ -1254,7 +1254,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100094,
@@ -1267,7 +1267,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100095,
@@ -1280,7 +1280,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.185
+      "drop": 0.012
     },
     {
       "custom_model_data": 100096,
@@ -1293,7 +1293,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.176
+      "drop": 0.003
     },
     {
       "custom_model_data": 100097,
@@ -1304,7 +1304,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.117
+      "drop": -0.056
     },
     {
       "custom_model_data": 100098,
@@ -1317,7 +1317,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.13
+      "drop": -0.043
     },
     {
       "custom_model_data": 100099,
@@ -1330,7 +1330,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.058
+      "drop": -0.115
     },
     {
       "custom_model_data": 100100,
@@ -1343,7 +1343,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.184
+      "drop": 0.011
     },
     {
       "custom_model_data": 100101,
@@ -1356,7 +1356,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.164
+      "drop": -0.009
     },
     {
       "custom_model_data": 100102,
@@ -1369,7 +1369,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.164
+      "drop": -0.009
     },
     {
       "custom_model_data": 100103,
@@ -1382,7 +1382,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.164
+      "drop": -0.009
     },
     {
       "custom_model_data": 100104,
@@ -1395,7 +1395,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.164
+      "drop": -0.009
     },
     {
       "custom_model_data": 100105,
@@ -1408,7 +1408,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.164
+      "drop": -0.009
     },
     {
       "custom_model_data": 100106,
@@ -1421,7 +1421,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100107,
@@ -1439,7 +1439,7 @@
         "defend": 5,
         "dragonfire": 6
       },
-      "drop": 0.093
+      "drop": -0.08
     },
     {
       "custom_model_data": 100108,
@@ -1450,7 +1450,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.128
+      "drop": -0.045
     },
     {
       "custom_model_data": 100109,
@@ -1463,7 +1463,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100110,
@@ -1476,7 +1476,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.082
+      "drop": -0.091
     },
     {
       "custom_model_data": 100111,
@@ -1489,7 +1489,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.117
+      "drop": -0.056
     },
     {
       "custom_model_data": 100112,
@@ -1503,7 +1503,7 @@
         "ranged": 4,
         "magic": 5
       },
-      "drop": 0.14
+      "drop": -0.033
     },
     {
       "custom_model_data": 100113,
@@ -1520,7 +1520,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.128
+      "drop": -0.045
     },
     {
       "custom_model_data": 100114,
@@ -1537,7 +1537,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.09
+      "drop": -0.083
     },
     {
       "custom_model_data": 100115,
@@ -1554,7 +1554,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.128
+      "drop": -0.045
     },
     {
       "custom_model_data": 100116,
@@ -1571,7 +1571,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.128
+      "drop": -0.045
     },
     {
       "custom_model_data": 100117,
@@ -1584,7 +1584,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.105
+      "drop": -0.068
     },
     {
       "custom_model_data": 100118,
@@ -1597,7 +1597,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100119,
@@ -1610,7 +1610,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.105
+      "drop": -0.068
     },
     {
       "custom_model_data": 100120,
@@ -1623,7 +1623,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.07
+      "drop": -0.103
     },
     {
       "custom_model_data": 100121,
@@ -1636,7 +1636,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.07
+      "drop": -0.103
     },
     {
       "custom_model_data": 100122,
@@ -1649,7 +1649,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.105
+      "drop": -0.068
     },
     {
       "custom_model_data": 100123,
@@ -1666,7 +1666,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.16
+      "drop": -0.013
     },
     {
       "custom_model_data": 100318,
@@ -1680,7 +1680,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.09
+      "drop": -0.083
     },
     {
       "custom_model_data": 100319,
@@ -1694,13 +1694,13 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.09
+      "drop": -0.083
     },
     {
       "custom_model_data": 100320,
       "name": "camel",
       "model": "../../assets/ms/models/mobs/camel/camel.bbmodel",
-      "scale": 1,
+      "scale": 1.35,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -1717,7 +1717,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.143
+      "drop": -0.03
     },
     {
       "custom_model_data": 100322,
@@ -1730,7 +1730,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.143
+      "drop": -0.03
     },
     {
       "custom_model_data": 100323,
@@ -1743,7 +1743,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.143
+      "drop": -0.03
     },
     {
       "custom_model_data": 100324,
@@ -1756,7 +1756,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.143
+      "drop": -0.03
     },
     {
       "custom_model_data": 100325,
@@ -1769,7 +1769,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.143
+      "drop": -0.03
     },
     {
       "custom_model_data": 100326,
@@ -1804,7 +1804,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.143
+      "drop": -0.03
     },
     {
       "custom_model_data": 100329,
@@ -1817,7 +1817,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.16
+      "drop": -0.013
     },
     {
       "custom_model_data": 100330,
@@ -1830,7 +1830,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.13
+      "drop": -0.043
     },
     {
       "custom_model_data": 100331,
@@ -1843,7 +1843,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.16
+      "drop": -0.013
     },
     {
       "custom_model_data": 100332,
@@ -1856,7 +1856,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.16
+      "drop": -0.013
     },
     {
       "custom_model_data": 100333,
@@ -1869,7 +1869,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.16
+      "drop": -0.013
     },
     {
       "custom_model_data": 100334,
@@ -1879,7 +1879,7 @@
       "clips": {
         "idle": 1
       },
-      "drop": 0.12
+      "drop": -0.053
     },
     {
       "custom_model_data": 100335,
@@ -1892,7 +1892,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.1
+      "drop": -0.073
     },
     {
       "custom_model_data": 100336,
@@ -1905,7 +1905,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.2
+      "drop": 0.027
     },
     {
       "custom_model_data": 100337,
@@ -1918,7 +1918,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.151
+      "drop": -0.022
     },
     {
       "custom_model_data": 100338,
@@ -1931,7 +1931,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.183
+      "drop": 0.01
     },
     {
       "custom_model_data": 100339,
@@ -1944,7 +1944,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.25
+      "drop": 0.077
     },
     {
       "custom_model_data": 100340,
@@ -1959,7 +1959,7 @@
         "defend": 5,
         "dragonfire": 6
       },
-      "drop": 0.105
+      "drop": -0.068
     },
     {
       "custom_model_data": 100341,
@@ -1983,13 +1983,13 @@
         "defend": 5,
         "dragonfire": 6
       },
-      "drop": 0.105
+      "drop": -0.068
     },
     {
       "custom_model_data": 100343,
       "name": "austri",
       "model": "../../assets/ms/models/mobs/dwarf/austri.bbmodel",
-      "scale": 1,
+      "scale": 0.67,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -1999,7 +1999,7 @@
       "custom_model_data": 100344,
       "name": "belona",
       "model": "../../assets/ms/models/mobs/dwarf/belona.bbmodel",
-      "scale": 1,
+      "scale": 0.75,
       "clips": {
         "idle": 1
       }
@@ -2008,7 +2008,7 @@
       "custom_model_data": 100345,
       "name": "dusuri",
       "model": "../../assets/ms/models/mobs/dwarf/dusuri.bbmodel",
-      "scale": 1,
+      "scale": 0.87,
       "clips": {
         "idle": 1
       }
@@ -2017,7 +2017,7 @@
       "custom_model_data": 100346,
       "name": "gamfred",
       "model": "../../assets/ms/models/mobs/dwarf/gamfred.bbmodel",
-      "scale": 1,
+      "scale": 0.88,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2027,7 +2027,7 @@
       "custom_model_data": 100347,
       "name": "lawgof",
       "model": "../../assets/ms/models/mobs/dwarf/lawgof.bbmodel",
-      "scale": 1,
+      "scale": 0.88,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2052,13 +2052,13 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.126
+      "drop": -0.047
     },
     {
       "custom_model_data": 100350,
       "name": "tool_leprechaun",
       "model": "../../assets/ms/models/mobs/dwarf/tool_leprechaun.bbmodel",
-      "scale": 1,
+      "scale": 0.82,
       "clips": {
         "idle": 1
       }
@@ -2074,7 +2074,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.148
+      "drop": -0.025
     },
     {
       "custom_model_data": 100352,
@@ -2087,7 +2087,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.169
+      "drop": -0.004
     },
     {
       "custom_model_data": 100353,
@@ -2134,7 +2134,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.272
+      "drop": 0.099
     },
     {
       "custom_model_data": 100357,
@@ -2147,7 +2147,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.27
+      "drop": 0.097
     },
     {
       "custom_model_data": 100358,
@@ -2161,7 +2161,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.135
+      "drop": -0.038
     },
     {
       "custom_model_data": 100359,
@@ -2173,7 +2173,7 @@
         "idle": 2,
         "periodic_idle": 3
       },
-      "drop": 0.158
+      "drop": -0.015
     },
     {
       "custom_model_data": 100360,
@@ -2185,7 +2185,7 @@
         "idle": 2,
         "periodic_idle": 3
       },
-      "drop": 0.158
+      "drop": -0.015
     },
     {
       "custom_model_data": 100361,
@@ -2199,13 +2199,13 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.135
+      "drop": -0.038
     },
     {
       "custom_model_data": 100362,
       "name": "bolkoy",
       "model": "../../assets/ms/models/mobs/gnome/bolkoy.bbmodel",
-      "scale": 1,
+      "scale": 0.62,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2215,7 +2215,7 @@
       "custom_model_data": 100363,
       "name": "commander_montai",
       "model": "../../assets/ms/models/mobs/gnome/commander_montai.bbmodel",
-      "scale": 1,
+      "scale": 0.59,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2225,7 +2225,7 @@
       "custom_model_data": 100364,
       "name": "elkoy",
       "model": "../../assets/ms/models/mobs/gnome/elkoy.bbmodel",
-      "scale": 1,
+      "scale": 0.65,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2245,7 +2245,7 @@
       "custom_model_data": 100366,
       "name": "golrie",
       "model": "../../assets/ms/models/mobs/gnome/golrie.bbmodel",
-      "scale": 1,
+      "scale": 0.75,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2255,7 +2255,7 @@
       "custom_model_data": 100367,
       "name": "king_bolren",
       "model": "../../assets/ms/models/mobs/gnome/king_bolren.bbmodel",
-      "scale": 1,
+      "scale": 0.8,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2265,7 +2265,7 @@
       "custom_model_data": 100368,
       "name": "local_gnome",
       "model": "../../assets/ms/models/mobs/gnome/local_gnome.bbmodel",
-      "scale": 1,
+      "scale": 0.65,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2275,7 +2275,7 @@
       "custom_model_data": 100369,
       "name": "professor_imblewyn",
       "model": "../../assets/ms/models/mobs/gnome/professor_imblewyn.bbmodel",
-      "scale": 1,
+      "scale": 0.73,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2285,7 +2285,7 @@
       "custom_model_data": 100370,
       "name": "tracker_gnome",
       "model": "../../assets/ms/models/mobs/gnome/tracker_gnome.bbmodel",
-      "scale": 1,
+      "scale": 0.65,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2302,7 +2302,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.149
+      "drop": -0.024
     },
     {
       "custom_model_data": 100375,
@@ -2355,7 +2355,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.186
+      "drop": 0.013
     },
     {
       "custom_model_data": 100373,
@@ -2365,7 +2365,7 @@
       "clips": {
         "walking": 1
       },
-      "drop": 0.466
+      "drop": 0.293
     },
     {
       "custom_model_data": 100374,
@@ -2375,7 +2375,7 @@
       "clips": {
         "walking": 1
       },
-      "drop": 0.485
+      "drop": 0.312
     },
     {
       "custom_model_data": 100124,
@@ -2395,7 +2395,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": -0.061
+      "drop": -0.234
     },
     {
       "custom_model_data": 100127,
@@ -2406,7 +2406,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": -0.059
+      "drop": -0.232
     },
     {
       "custom_model_data": 100128,
@@ -2417,7 +2417,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": -0.016
+      "drop": -0.189
     },
     {
       "custom_model_data": 100129,
@@ -2428,7 +2428,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": -0.026
+      "drop": -0.199
     },
     {
       "custom_model_data": 100130,
@@ -2439,7 +2439,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.02
+      "drop": -0.153
     },
     {
       "custom_model_data": 100131,
@@ -2450,7 +2450,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": -0.065
+      "drop": -0.238
     },
     {
       "custom_model_data": 100132,
@@ -2461,7 +2461,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": -0.059
+      "drop": -0.232
     },
     {
       "custom_model_data": 100133,
@@ -2472,7 +2472,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": -0.065
+      "drop": -0.238
     },
     {
       "custom_model_data": 100134,
@@ -2483,7 +2483,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": -0.059
+      "drop": -0.232
     },
     {
       "custom_model_data": 100135,
@@ -2494,7 +2494,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": -0.054
+      "drop": -0.227
     },
     {
       "custom_model_data": 100136,
@@ -2505,7 +2505,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.135
+      "drop": -0.038
     },
     {
       "custom_model_data": 100137,
@@ -2516,7 +2516,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.172
+      "drop": -0.001
     },
     {
       "custom_model_data": 100138,
@@ -2527,7 +2527,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.172
+      "drop": -0.001
     },
     {
       "custom_model_data": 100139,
@@ -2538,7 +2538,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.172
+      "drop": -0.001
     },
     {
       "custom_model_data": 100140,
@@ -2549,7 +2549,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.172
+      "drop": -0.001
     },
     {
       "custom_model_data": 100145,
@@ -2562,7 +2562,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.19
+      "drop": 0.017
     },
     {
       "custom_model_data": 100146,
@@ -2575,7 +2575,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.13
+      "drop": -0.043
     },
     {
       "custom_model_data": 100147,
@@ -2598,7 +2598,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.18
+      "drop": 0.007
     },
     {
       "custom_model_data": 100151,
@@ -2617,7 +2617,7 @@
       "custom_model_data": 100153,
       "name": "chief_tess",
       "model": "../../assets/ms/models/mobs/ogre/chief_tess.bbmodel",
-      "scale": 1,
+      "scale": 1.95,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2627,7 +2627,7 @@
       "custom_model_data": 100154,
       "name": "grew",
       "model": "../../assets/ms/models/mobs/ogre/grew.bbmodel",
-      "scale": 1,
+      "scale": 2.13,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2637,7 +2637,7 @@
       "custom_model_data": 100156,
       "name": "og",
       "model": "../../assets/ms/models/mobs/ogre/og.bbmodel",
-      "scale": 1,
+      "scale": 2.13,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2654,7 +2654,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.19
+      "drop": 0.017
     },
     {
       "custom_model_data": 100161,
@@ -2667,13 +2667,13 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.196
+      "drop": 0.023
     },
     {
       "custom_model_data": 100162,
       "name": "eniola",
       "model": "../../assets/ms/models/mobs/eniola/eniola.bbmodel",
-      "scale": 1,
+      "scale": 1.55,
       "clips": {
         "idle": 1
       }
@@ -2700,7 +2700,7 @@
         "defend": 4,
         "magic": 5
       },
-      "drop": 0.207
+      "drop": 0.034
     },
     {
       "custom_model_data": 100167,
@@ -2711,7 +2711,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.028
+      "drop": -0.145
     },
     {
       "custom_model_data": 100168,
@@ -2722,7 +2722,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.203
+      "drop": 0.03
     },
     {
       "custom_model_data": 100169,
@@ -2733,7 +2733,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.218
+      "drop": 0.045
     },
     {
       "custom_model_data": 100170,
@@ -2746,7 +2746,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.137
+      "drop": -0.036
     },
     {
       "custom_model_data": 100171,
@@ -2760,7 +2760,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.12
+      "drop": -0.053
     },
     {
       "custom_model_data": 100172,
@@ -2772,7 +2772,7 @@
         "idle": 2,
         "periodic_idle": 3
       },
-      "drop": 0.2
+      "drop": 0.027
     },
     {
       "custom_model_data": 100173,
@@ -2785,7 +2785,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.204
+      "drop": 0.031
     },
     {
       "custom_model_data": 100174,
@@ -2798,7 +2798,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.187
+      "drop": 0.014
     },
     {
       "custom_model_data": 100175,
@@ -2811,7 +2811,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.201
+      "drop": 0.028
     },
     {
       "custom_model_data": 100176,
@@ -2824,7 +2824,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.18
+      "drop": 0.007
     },
     {
       "custom_model_data": 100177,
@@ -2835,7 +2835,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.174
+      "drop": 0.001
     },
     {
       "custom_model_data": 100178,
@@ -2848,7 +2848,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.177
+      "drop": 0.004
     },
     {
       "custom_model_data": 100179,
@@ -2862,7 +2862,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.21
+      "drop": 0.037
     },
     {
       "custom_model_data": 100180,
@@ -2888,7 +2888,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100182,
@@ -2899,7 +2899,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.178
+      "drop": 0.005
     },
     {
       "custom_model_data": 100183,
@@ -2911,7 +2911,7 @@
         "idle": 2,
         "periodic_idle": 3
       },
-      "drop": 0.12
+      "drop": -0.053
     },
     {
       "custom_model_data": 100184,
@@ -2922,7 +2922,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.161
+      "drop": -0.012
     },
     {
       "custom_model_data": 100186,
@@ -2932,7 +2932,7 @@
       "clips": {
         "walking": 1
       },
-      "drop": 0.279
+      "drop": 0.106
     },
     {
       "custom_model_data": 100187,
@@ -2943,7 +2943,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.164
+      "drop": -0.009
     },
     {
       "custom_model_data": 100188,
@@ -3072,7 +3072,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100199,
@@ -3083,7 +3083,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.17
+      "drop": -0.003
     },
     {
       "custom_model_data": 100200,
@@ -3094,7 +3094,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.15
+      "drop": -0.023
     },
     {
       "custom_model_data": 100201,
@@ -3105,7 +3105,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100202,
@@ -3116,7 +3116,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100203,
@@ -3127,7 +3127,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100204,
@@ -3138,7 +3138,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100205,
@@ -3149,7 +3149,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100206,
@@ -3160,7 +3160,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100207,
@@ -3171,7 +3171,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100208,
@@ -3182,7 +3182,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100209,
@@ -3193,7 +3193,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100210,
@@ -3204,7 +3204,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100211,
@@ -3215,7 +3215,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100212,
@@ -3226,7 +3226,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100213,
@@ -3237,7 +3237,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100214,
@@ -3248,7 +3248,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.152
+      "drop": -0.021
     },
     {
       "custom_model_data": 100215,
@@ -3259,7 +3259,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100216,
@@ -3270,7 +3270,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100217,
@@ -3281,7 +3281,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100218,
@@ -3292,7 +3292,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100219,
@@ -3303,7 +3303,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100220,
@@ -3314,7 +3314,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100221,
@@ -3325,7 +3325,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100222,
@@ -3336,7 +3336,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100223,
@@ -3347,7 +3347,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100224,
@@ -3358,7 +3358,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100225,
@@ -3369,7 +3369,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100226,
@@ -3380,7 +3380,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.166
+      "drop": -0.007
     },
     {
       "custom_model_data": 100227,
@@ -3391,7 +3391,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.187
+      "drop": 0.014
     },
     {
       "custom_model_data": 100228,
@@ -3402,7 +3402,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.187
+      "drop": 0.014
     },
     {
       "custom_model_data": 100229,
@@ -3413,7 +3413,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.187
+      "drop": 0.014
     },
     {
       "custom_model_data": 100230,
@@ -3424,7 +3424,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.123
+      "drop": -0.05
     },
     {
       "custom_model_data": 100231,
@@ -3435,7 +3435,7 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.123
+      "drop": -0.05
     },
     {
       "custom_model_data": 100232,
@@ -3446,13 +3446,13 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.123
+      "drop": -0.05
     },
     {
       "custom_model_data": 100233,
       "name": "quest_boy",
       "model": "../../assets/ms/models/mobs/quest/quest_boy.bbmodel",
-      "scale": 1,
+      "scale": 0.73,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -3462,7 +3462,7 @@
       "custom_model_data": 100235,
       "name": "homunculus",
       "model": "../../assets/ms/models/mobs/tower_of_life/homunculus.bbmodel",
-      "scale": 1,
+      "scale": 1.78,
       "clips": {
         "idle": 1
       }
@@ -3471,7 +3471,7 @@
       "custom_model_data": 100236,
       "name": "hudon",
       "model": "../../assets/ms/models/mobs/quest/hudon.bbmodel",
-      "scale": 1,
+      "scale": 0.73,
       "clips": {
         "idle": 1
       }
@@ -3487,7 +3487,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.164
+      "drop": -0.009
     },
     {
       "custom_model_data": 100240,
@@ -3500,7 +3500,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.005
+      "drop": -0.178
     },
     {
       "custom_model_data": 100252,
@@ -3513,13 +3513,13 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.11
+      "drop": -0.063
     },
     {
       "custom_model_data": 100253,
       "name": "sheep",
       "model": "../../assets/ms/models/mobs/ram/sheep.bbmodel",
-      "scale": 1,
+      "scale": 0.82,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -3537,7 +3537,7 @@
         "defend": 4,
         "magic": 5
       },
-      "drop": 0.18
+      "drop": 0.007
     },
     {
       "custom_model_data": 100266,
@@ -3549,7 +3549,7 @@
         "melee": 2,
         "defend": 3
       },
-      "drop": 0.053
+      "drop": -0.12
     },
     {
       "custom_model_data": 100275,
@@ -3562,7 +3562,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.018
+      "drop": -0.155
     },
     {
       "custom_model_data": 100277,
@@ -3575,7 +3575,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.018
+      "drop": -0.155
     },
     {
       "custom_model_data": 100278,
@@ -3588,7 +3588,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.018
+      "drop": -0.155
     },
     {
       "custom_model_data": 100279,
@@ -3601,7 +3601,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.018
+      "drop": -0.155
     },
     {
       "custom_model_data": 100280,
@@ -3614,7 +3614,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.018
+      "drop": -0.155
     },
     {
       "custom_model_data": 100282,
@@ -3627,7 +3627,7 @@
         "defend": 3,
         "magic": 4
       },
-      "drop": 0.232
+      "drop": 0.059
     },
     {
       "custom_model_data": 100283,
@@ -3673,7 +3673,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.09
+      "drop": -0.083
     },
     {
       "custom_model_data": 100287,
@@ -3687,7 +3687,7 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": 0.135
+      "drop": -0.038
     },
     {
       "custom_model_data": 100288,
@@ -3700,7 +3700,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.11
+      "drop": -0.063
     },
     {
       "custom_model_data": 100289,
@@ -3714,7 +3714,7 @@
         "magic": 4,
         "ranged": 5
       },
-      "drop": 0.712
+      "drop": 0.539
     },
     {
       "custom_model_data": 100290,
@@ -3727,7 +3727,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.271
+      "drop": 0.098
     },
     {
       "custom_model_data": 100291,
@@ -3741,7 +3741,7 @@
         "defend": 4,
         "screech": 5
       },
-      "drop": 0.783
+      "drop": 0.61
     },
     {
       "custom_model_data": 100296,
@@ -3754,7 +3754,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.16
+      "drop": -0.013
     },
     {
       "custom_model_data": 100299,
@@ -3767,7 +3767,7 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.11
+      "drop": -0.063
     },
     {
       "custom_model_data": 100300,
@@ -3784,77 +3784,84 @@
       "custom_model_data": 100306,
       "name": "chaeldar",
       "model": "../../assets/ms/models/mobs/zanaris/chaeldar.bbmodel",
-      "scale": 1,
+      "scale": 0.49,
       "clips": {
         "walking": 1,
         "idle": 2
-      }
+      },
+      "drop": -0.179
     },
     {
       "custom_model_data": 100307,
       "name": "co_ordinator",
       "model": "../../assets/ms/models/mobs/zanaris/co_ordinator.bbmodel",
-      "scale": 1,
+      "scale": 0.49,
       "clips": {
         "walking": 1,
         "idle": 2
-      }
+      },
+      "drop": -0.17
     },
     {
       "custom_model_data": 100308,
       "name": "fairy",
       "model": "../../assets/ms/models/mobs/zanaris/fairy.bbmodel",
-      "scale": 1,
+      "scale": 0.5,
       "clips": {
         "walking": 1,
         "idle": 2
-      }
+      },
+      "drop": -0.15
     },
     {
       "custom_model_data": 100309,
       "name": "fairy_banker",
       "model": "../../assets/ms/models/mobs/zanaris/fairy_banker.bbmodel",
-      "scale": 1,
+      "scale": 0.57,
       "clips": {
         "walking": 1,
         "idle": 2
-      }
+      },
+      "drop": -0.166
     },
     {
       "custom_model_data": 100310,
       "name": "fairy_chef",
       "model": "../../assets/ms/models/mobs/zanaris/fairy_chef.bbmodel",
-      "scale": 1,
+      "scale": 0.58,
       "clips": {
         "walking": 1,
         "idle": 2
-      }
+      },
+      "drop": -0.165
     },
     {
       "custom_model_data": 100311,
       "name": "fairy_queen",
       "model": "../../assets/ms/models/mobs/zanaris/fairy_queen.bbmodel",
-      "scale": 1,
+      "scale": 0.55,
       "clips": {
         "walking": 1,
         "idle": 2
-      }
+      },
+      "drop": -0.153
     },
     {
       "custom_model_data": 100312,
       "name": "fairy_shopkeeper",
       "model": "../../assets/ms/models/mobs/zanaris/fairy_shopkeeper.bbmodel",
-      "scale": 1,
+      "scale": 0.49,
       "clips": {
         "walking": 1,
         "idle": 2
-      }
+      },
+      "drop": -0.17
     },
     {
       "custom_model_data": 100313,
       "name": "gatekeeper",
       "model": "../../assets/ms/models/mobs/zanaris/gatekeeper.bbmodel",
-      "scale": 1,
+      "scale": 1.24,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -3864,21 +3871,23 @@
       "custom_model_data": 100314,
       "name": "jukat",
       "model": "../../assets/ms/models/mobs/zanaris/jukat.bbmodel",
-      "scale": 1,
+      "scale": 0.49,
       "clips": {
         "walking": 1,
         "idle": 2
-      }
+      },
+      "drop": -0.17
     },
     {
       "custom_model_data": 100315,
       "name": "lunderwin",
       "model": "../../assets/ms/models/mobs/zanaris/lunderwin.bbmodel",
-      "scale": 1,
+      "scale": 0.49,
       "clips": {
         "walking": 1,
         "idle": 2
-      }
+      },
+      "drop": -0.17
     }
   ],
   "_model_locations": "Mob sources are in assets/ms/models/mobs; model paths resolve relative to mobs/models. Skillcape props remain in mobs/models."
