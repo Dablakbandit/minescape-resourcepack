@@ -10,8 +10,9 @@
 // say and is left as it is.
 //
 // How the model was turned: where the program can share a quad's corners (subgroup shuffles), from two edges of the
-// face at rest and as drawn. Where it can't (26.3: its OpenGL backend can't take shuffles), a mob stands upright and
-// only turns about the vertical, so its turn is the one that takes the face's rest normal to the drawn one and the
+// face at rest and as drawn (a shader pack's program on 26.3 on shares them, and draws 26.3's tilted model: its faces
+// say so by their uv, and are measured against their tilted rest). Where it can't (26.3: its OpenGL backend can't
+// take shuffles), a mob stands upright and only turns about the vertical, so its turn is the one that takes the face's rest normal to the drawn one and the
 // model's up to the world's; 26.3's models are drawn with every cube tilted (build_mobs.py's TILT) so that no face
 // points straight up or down, and each vertex is put back where the untilted model, posed, has it. A menu slot's draw
 // there isn't upright: its turn is the screen's own, which is known (slotDraw).
@@ -29,6 +30,8 @@ const int NO_CLIP = 31;
 // pull a model's uvs a little towards each face's middle)
 const float INSET = 0.125;
 const float INSET_SLACK = 0.05;
+// a tilted model's uvs (build_mobs.py's TILTED_INSET) sit further in, which tells its faces from the untilted model's
+const float TILTED_INSET = 0.3125;
 // an armour stand draws its head item at 0.625 of a block per 16 units, times the head display's scale
 const float HEAD_ITEM = 0.625 / 16.0;
 // a screen's display turns every mob's icon by this (build_mobs.py's GUI_TURN, 30 then 45 degrees, x then y), and
@@ -61,8 +64,8 @@ int number(ivec4 t) {
 // in the low 3 bits of its red, green and blue (9 bits each: the corner's own, the one beside it, the one under or
 // over it, the one across) the face's number (12 bits), the sprite's size (4: 64 * (code + 1)) and the corner texel's
 // own place in the sprite (10 across, 10 down); with that the sprite's top left in the atlas. False where it isn't a
-// mob's.
-bool faceAt(vec2 uv, ivec2 atlas, out int face, out int size, out ivec2 origin, out ivec2 local) {
+// mob's. Tilted where the uv sits TILTED_INSET in: a face of 26.3's tilted model.
+bool faceAt(vec2 uv, ivec2 atlas, out int face, out int size, out ivec2 origin, out ivec2 local, out bool tilted) {
     face = 0;
     size = 0;
     origin = ivec2(0);
@@ -70,7 +73,8 @@ bool faceAt(vec2 uv, ivec2 atlas, out int face, out int size, out ivec2 origin, 
     vec2 t = uv * vec2(atlas);
     vec2 f = fract(t);
     vec2 in_by = min(f, 1.0 - f);
-    if (any(greaterThan(abs(in_by - INSET), vec2(INSET_SLACK)))) {
+    tilted = all(lessThanEqual(abs(in_by - TILTED_INSET), vec2(INSET_SLACK)));
+    if (!tilted && any(greaterThan(abs(in_by - INSET), vec2(INSET_SLACK)))) {
         return false;
     }
     ivec2 p = ivec2(floor(t));
@@ -229,7 +233,8 @@ void stitch_vertex(inout StitchVertex v) {
     int size;
     ivec2 origin;
     ivec2 local;
-    if (!faceAt(v.uv, atlas, face, size, origin, local)) {
+    bool tilted;
+    if (!faceAt(v.uv, atlas, face, size, origin, local, tilted)) {
         return;
     }
     // the dye: the clip (5 bits), the clip before it (5, 31 for none to fade from), how many ticks into that one
@@ -269,13 +274,15 @@ void stitch_vertex(inout StitchVertex v) {
     vec3 restNormal;
 #ifdef STITCH_HAS_QUAD_CORNERS
     // the turn and scale from two edges of this face at rest and as drawn, each corner's rest found by its own uv
-    if (!moving || !quad) {
+    // (a shader pack's program from 26.3 shares corners too, but draws the tilted model: measured against the tilted
+    // rest, and put where the untilted model, posed, has it, at rest as well)
+    if ((!moving && !tilted) || !quad) {
         // at rest, or no corners to measure from (a device without subgroup shuffles): it stands still
         return;
     }
     vec3 r[4];
     for (int i = 0; i < 4; i++) {
-        r[i] = restAt(origin, size, face, cornerOf(origin, size, face, ivec2(round(uvs[i] * vec2(atlas))) - origin), false);
+        r[i] = restAt(origin, size, face, cornerOf(origin, size, face, ivec2(round(uvs[i] * vec2(atlas))) - origin), tilted);
     }
     vec3 r1 = r[1] - r[0];
     vec3 r3 = r[3] - r[0];
@@ -290,8 +297,19 @@ void stitch_vertex(inout StitchVertex v) {
     hand = stitch_handedness();
 #endif
     turn = frame(e1, e3) * mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, hand) * transpose(frame(r1, r3));
-    here = rest;
-    restNormal = transpose(turn) * v.normal;
+    if (tilted) {
+        // the drawn normal is the tilted face's (or the nearest axis to it): the untilted face's own, turned
+        vec3 u[4];
+        for (int i = 0; i < 4; i++) {
+            u[i] = restAt(origin, size, face, i, false);
+        }
+        float sgn = (record(origin, size, at).g & 1) != 0 ? -1.0 : 1.0;
+        here = restAt(origin, size, face, k, true);
+        restNormal = sgn * normalize(cross(u[1] - u[0], u[3] - u[0]));
+    } else {
+        here = rest;
+        restNormal = transpose(turn) * v.normal;
+    }
 #elif defined(STITCH_HAS_ORIENTATION)
     vec3 t[4];
     vec3 u[4];

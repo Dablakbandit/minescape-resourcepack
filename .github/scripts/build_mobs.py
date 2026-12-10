@@ -118,6 +118,9 @@ GROUND = -(1.501 - 1 / 16 + 0.25) * 16 / 0.625
 HEAD_ITEM = 0.625 / 16
 # how far in from a face's edges its uv sits, in texels: a mob's mark (see the top)
 INSET = 0.125
+# a tilted model's faces (TILTED_OVERLAY) sit further in, which tells the stitch the face it has is tilted: a shader
+# pack's program on 26.3 still shares a quad's corners, and measures the turn from them, against the tilted rest
+TILTED_INSET = 0.3125
 # the cube angles every Minecraft version takes (from 1.21.6 any angle, but not before)
 CUBE_ANGLES = (-45.0, -22.5, 0.0, 22.5, 45.0)
 MAX_FRAMES = 255
@@ -422,6 +425,15 @@ def euler_zyx(deg):
 
 
 TILT_M = None
+
+
+def tilted_uv(uv, size):
+    """A face's model uv moved from INSET to TILTED_INSET in from its edges, towards its middle."""
+    by = (TILTED_INSET - INSET) * 16 / size
+    u0, v0, u1, v1 = uv
+    su = 1 if u0 < u1 else -1
+    sv = 1 if v0 < v1 else -1
+    return [round(u0 + su * by, 6), round(v0 + sv * by, 6), round(u1 - su * by, 6), round(v1 - sv * by, 6)]
 
 
 def affine(m, t):
@@ -1117,6 +1129,7 @@ def build(mob, write=True):
         middle = (lo_j + hi_j) / 2
         t = dict(el)
         t["rotation"] = {"origin": [round(float(v), 4) for v in middle], "x": TILT[0], "y": TILT[1], "z": TILT[2]}
+        t["faces"] = {side: dict(f, uv=tilted_uv(f["uv"], size)) for side, f in el["faces"].items()}
         tilted_elements.append(t)
     box_lo = np.min([e["from"] for e in model_elements] + [e["to"] for e in model_elements], axis=0)
     box_hi = np.max([e["from"] for e in model_elements] + [e["to"] for e in model_elements], axis=0)
