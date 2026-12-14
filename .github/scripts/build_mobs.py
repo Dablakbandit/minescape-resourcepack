@@ -38,7 +38,8 @@ clip plays on the game's clock (its phase the game time mod its length), any oth
 Each animation is sampled once a game tick as Blockbench poses it: a bone turns about its pivot by its rest rotation
 plus the keyframe's (Z then Y then X, right-handed), moves by the keyframe's position and scales by its scale,
 inside its parent; Blockbench 5.2.2's own poses of the mithril dragon match these to 0.001 units. A face hidden
-inside another cube of its own bone is left out, with its texels (the two never move apart).
+inside another cube of its own bone is left out, with its texels (the two never move apart), unless that cube is
+see-through: part-clear texels (a translucent robe shows the bones inside it).
 
 Every face's uv is inset an eighth of a texel from its edges (INSET), which nothing else in the atlas has: the side of
 its texel a vertex's uv sits says which corner of its face it is, and that it is a mob's.
@@ -922,9 +923,42 @@ def build(mob, write=True):
         q = turns[other].T @ (p - o) + o
         return all(min(e["from"][i], e["to"][i]) - 1e-4 <= q[i] <= max(e["from"][i], e["to"][i]) + 1e-4 for i in range(3))
 
+    def face_uv(fd):
+        """A face's texture and its uv rect in that texture's pixels."""
+        src, per = texture_of(fd["texture"])
+        u0, v0, u1, v1 = (round(c * per) for c in fd["uv"])
+        # a face whose uv is a point, or under a texel of a small texture (a solid colour), draws the texel
+        # there, as Blockbench does: at least one texel each way, inside the texture
+        if u0 == u1:
+            u0 = min(u0, src.width - 1)
+            u1 = u0 + 1
+        if v0 == v1:
+            v0 = min(v0, src.height - 1)
+            v1 = v0 + 1
+        return src, (u0, v0, u1, v1)
+
+    # Whether a cube is see-through: a texel of a face it draws part-clear (alpha 1 to 254). It hides nothing inside
+    # it: the ankou's skeleton inside its translucent robe, culled as hidden, left the animated ankou an empty red
+    # ghost where its static model shows the bones through. A cube with only fully clear (cut out) texels still hides
+    # what is inside it, as before.
+    see_through = {}
+
+    def is_see_through(uid):
+        if uid not in see_through:
+            see_through[uid] = False
+            for fd in elements[uid]["faces"].values():
+                if fd.get("texture") is None or not fd.get("uv"):
+                    continue
+                src, uv = face_uv(fd)
+                alpha = face_texels(np.asarray(src, dtype=np.uint8), uv)[..., 3]
+                if np.any((alpha > 0) & (alpha < 255)):
+                    see_through[uid] = True
+                    break
+        return see_through[uid]
+
     def hidden(uid, face, inward=False):
         e = elements[uid]
-        others = [u for u in elements if u != uid and owner[u] == owner[uid]]
+        others = [u for u in elements if u != uid and owner[u] == owner[uid] and not is_see_through(u)]
         if not others:
             return False
         o = np.array(e["origin"], float)
@@ -942,20 +976,11 @@ def build(mob, write=True):
         for face, fd in e["faces"].items():
             if fd.get("texture") is None or not fd.get("uv"):
                 continue
-            src, per = texture_of(fd["texture"])
-            u0, v0, u1, v1 = (round(c * per) for c in fd["uv"])
-            # a face whose uv is a point, or under a texel of a small texture (a solid colour), draws the texel
-            # there, as Blockbench does: at least one texel each way, inside the texture
-            if u0 == u1:
-                u0 = min(u0, src.width - 1)
-                u1 = u0 + 1
-            if v0 == v1:
-                v0 = min(v0, src.height - 1)
-                v1 = v0 + 1
+            src, uv = face_uv(fd)
             if hidden(uid, face):
                 culled += 1
                 continue
-            faces.append((uid, face, fd, (u0, v0, u1, v1), src, False))
+            faces.append((uid, face, fd, uv, src, False))
         # A cube with a face left out, where no other cube of its bone covers the gap, is open, and Blockbench draws
         # faces from both sides: through the gap its other faces show from inside (a dragon's mouth as it opens).
         # Minecraft draws a face from its front only, so each of an open cube's faces also gets a copy facing in, on
