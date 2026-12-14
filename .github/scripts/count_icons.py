@@ -79,8 +79,12 @@ CENTRED = 4
 
 # The dye, 24 bits: layout << 22 | tile << 13 | selected << 12 | count.
 #   layout   0, an item's; 1, a worn chestplate's, its count bits the number of the gloves worn with it
-#            (armour/gloves.json), so a frame and no count; any other is not a count (leather's own
-#            colour, 0xA06540, an item never dyed, is one of them)
+#            (armour/gloves.json), so a frame and no count; 3 in a screen, a menu item's slot text
+#            (posed armour's layout, only ever worn): red << 21 | level << 13 | selected << 12 | amount,
+#            the level (1-255) drawn along the bottom left in green or red and the amount (a count's code)
+#            along the bottom right in white, both on the slot_box font's dark box, as the plugin's SlotText
+#            writes them in a window's title, for clients from 1.21.6 (build_shaders.py msSlotText); any
+#            other is not a count (leather's own colour, 0xA06540, an item never dyed, is one of them)
 #   tile     an armour piece's look when worn (512 a part), 0 for other items
 #   selected a light blue frame inside the icon, as the player's selected item
 #   count    the stack's count, shortened to four characters at most (the plugin's ItemCount):
