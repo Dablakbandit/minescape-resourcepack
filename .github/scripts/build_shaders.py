@@ -699,8 +699,8 @@ COUNT_VERTEX_END = """
                 // a worn chestplate's: its low twelve bits are the gloves worn with it, not a count
                 code = (code & 4096) | 4095;
             }
-            // layout 3 in a screen is a menu item's slot text (posed armour's is only ever worn): its level
-            // (bits 13-20) counts as something to draw, as a count does
+            // layout 3 in a screen is a menu item's slot text (posed armour's is only ever worn): its kind
+            // (bits 13-20: a level, or from 201 the one text there is) counts as something to draw, as a count does
             bool msText = (code >> 22) == 3;
             bool msLevel = msText && ((code >> 13) & 255) != 0;
             if (code == %(undyed)d || ((code >> 22) != 0 && !msText) || ((code & 4095) == 4095 && ((code >> 12) & 1) == 0 && !msLevel)) {
@@ -763,12 +763,17 @@ int msGlyphPixel(int glyph, int x, int y) {
 }
 
 // MineScape slot text carried on a menu item (the plugin's SlotText, for clients from 1.21.6, whose layered GUI
-// puts a hovered slot's neighbours over the window title's slot text): dye 3 << 22 | red << 21 | level << 13 |
-// selected << 12 | amount. The level (1-255, 0 none) goes along the bottom left in green, or red if the bit
-// says so; the amount (a count's code, 4095 none) along the bottom right in white: both as the slot_box font
-// draws them in the title, each glyph on a see-through dark box, in half GUI pixels (the font's texels).
+// puts a hovered slot's neighbours over the window title's slot text): dye 3 << 22 | alt << 21 | kind << 13 |
+// selected << 12 | value. A kind of 1-200 is a level, along the bottom left in green, or red if alt says so,
+// with an amount (a count's code, 4095 none) along the bottom right in white; 0 is the amount alone. From 201
+// the value is the one text there is: 201 a number on the left in yellow, 202 the same in gold, 203 a count's
+// code on the left (a cost) in green or red, 204 a count's code on the right in green or red. Each as the
+// slot_box font draws it in the title, each glyph on a see-through dark box, in half GUI pixels (the font's
+// texels).
 const vec3 MS_SLOT_GREEN = vec3(85.0 / 255.0, 1.0, 85.0 / 255.0);
 const vec3 MS_SLOT_RED = vec3(1.0, 85.0 / 255.0, 85.0 / 255.0);
+const vec3 MS_SLOT_YELLOW = vec3(1.0, 1.0, 85.0 / 255.0);
+const vec3 MS_SLOT_GOLD = vec3(1.0, 170.0 / 255.0, 0.0);
 const float MS_SLOT_BOX = 150.0 / 255.0;
 // the box's top in half GUI pixels from the icon's top, and its height: it ends on the icon's bottom edge
 const int MS_SLOT_TOP = 23;
@@ -798,67 +803,94 @@ int msBoxRun(int glyphs[6], int count, int x0, ivec2 t) {
     return x == 0 ? 1 : 0;
 }
 
+// a whole number's digits (up to four) as glyphs, from glyph start; the count after them
+int msDigits(int whole, inout int glyphs[6], int start) {
+    int count = start;
+    int place = 1;
+    for (int i = 0; i < 3 && whole / place >= 10; i++) {
+        place *= 10;
+    }
+    for (int i = 0; i < 4 && place > 0; i++) {
+        glyphs[count++] = (whole / place) %% 10;
+        place /= 10;
+    }
+    return count;
+}
+
+// a count's code (the plugin's ItemCount.code) as glyphs, shortened the OSRS way: digits, a point and a
+// tenth, a K, M or B; how many
+int msCodeGlyphs(int code, inout int glyphs[6]) {
+    int number = code;
+    bool tenths = false;
+    int suffix = 0;
+    if (code >= 3160) {
+        number = code - 3160 + 10; tenths = true; suffix = 3;
+    } else if (code >= 2170) {
+        number = code - 2170 + 10; suffix = 2;
+    } else if (code >= 2080) {
+        number = code - 2080 + 10; tenths = true; suffix = 2;
+    } else if (code >= 1090) {
+        number = code - 1090 + 10; suffix = 1;
+    } else if (code >= 1000) {
+        number = code - 1000 + 10; tenths = true; suffix = 1;
+    }
+    if (tenths && number %% 10 == 0) {
+        number /= 10;
+        tenths = false;
+    }
+    int count = msDigits(tenths ? number / 10 : number, glyphs, 0);
+    if (tenths) {
+        glyphs[count++] = 12;
+        glyphs[count++] = number %% 10;
+    }
+    if (suffix > 0) {
+        glyphs[count++] = suffix == 3 ? 13 : 9 + suffix;
+    }
+    return count;
+}
+
 vec4 msSlotText(vec2 slot, bool framed) {
     ivec2 t = ivec2(floor(slot * 2.0));
     int lit = 0;
     vec3 colour = vec3(1.0);
     if (t.y >= MS_SLOT_TOP && t.y < MS_SLOT_TOP + MS_SLOT_ROWS && slot.x >= 0.0 && slot.x < 16.0) {
-        // the right text first, drawn over the left as the title draws it after
-        int code = msCount & 4095;
-        if (code != 4095) {
-            int number = code;
-            bool tenths = false;
-            int suffix = 0;
-            if (code >= 3160) {
-                number = code - 3160 + 10; tenths = true; suffix = 3;
-            } else if (code >= 2170) {
-                number = code - 2170 + 10; suffix = 2;
-            } else if (code >= 2080) {
-                number = code - 2080 + 10; tenths = true; suffix = 2;
-            } else if (code >= 1090) {
-                number = code - 1090 + 10; suffix = 1;
-            } else if (code >= 1000) {
-                number = code - 1000 + 10; tenths = true; suffix = 1;
+        int kind = (msCount >> 13) & 255;
+        bool alt = ((msCount >> 21) & 1) == 1;
+        int value = msCount & 4095;
+        int left[6];
+        int right[6];
+        int leftCount = 0;
+        int rightCount = 0;
+        vec3 leftColour = alt ? MS_SLOT_RED : MS_SLOT_GREEN;
+        vec3 rightColour = vec3(1.0);
+        if (kind <= 200) {
+            if (value != 4095) {
+                rightCount = msCodeGlyphs(value, right);
             }
-            if (tenths && number %% 10 == 0) {
-                number /= 10;
-                tenths = false;
+            if (kind > 0) {
+                leftCount = msDigits(kind, left, 0);
             }
-            int whole = tenths ? number / 10 : number;
-            int glyphs[6];
-            int count = 0;
-            int place = 1;
-            for (int i = 0; i < 3 && whole / place >= 10; i++) {
-                place *= 10;
-            }
-            for (int i = 0; i < 4 && place > 0; i++) {
-                glyphs[count++] = (whole / place) %% 10;
-                place /= 10;
-            }
-            if (tenths) {
-                glyphs[count++] = 12;
-                glyphs[count++] = number %% 10;
-            }
-            if (suffix > 0) {
-                glyphs[count++] = suffix == 3 ? 13 : 9 + suffix;
-            }
-            int width = 0;
-            for (int i = 0; i < count; i++) {
-                width += msBoxWidth(glyphs[i]);
-            }
-            lit = msBoxRun(glyphs, count, MS_SLOT_RIGHT - width, t);
+        } else if (kind == 201 || kind == 202) {
+            leftCount = msDigits(value, left, 0);
+            leftColour = kind == 201 ? MS_SLOT_YELLOW : MS_SLOT_GOLD;
+        } else if (kind == 203) {
+            leftCount = msCodeGlyphs(value, left);
+        } else if (kind == 204) {
+            rightCount = msCodeGlyphs(value, right);
+            rightColour = leftColour;
         }
-        int level = (msCount >> 13) & 255;
-        if (lit == 0 && level > 0) {
-            int glyphs[6];
-            int count = 0;
-            int place = level >= 100 ? 100 : (level >= 10 ? 10 : 1);
-            for (int i = 0; i < 3 && place > 0; i++) {
-                glyphs[count++] = (level / place) %% 10;
-                place /= 10;
+        // the right text first, drawn over the left as the title draws it after
+        if (rightCount > 0) {
+            int width = 0;
+            for (int i = 0; i < rightCount; i++) {
+                width += msBoxWidth(right[i]);
             }
-            lit = msBoxRun(glyphs, count, MS_SLOT_LEFT, t);
-            colour = ((msCount >> 21) & 1) == 1 ? MS_SLOT_RED : MS_SLOT_GREEN;
+            lit = msBoxRun(right, rightCount, MS_SLOT_RIGHT - width, t);
+            colour = rightColour;
+        }
+        if (lit == 0 && leftCount > 0) {
+            lit = msBoxRun(left, leftCount, MS_SLOT_LEFT, t);
+            colour = leftColour;
         }
     }
     if (lit == 2) {

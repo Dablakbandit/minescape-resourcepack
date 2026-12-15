@@ -45,7 +45,8 @@ read back if it is run again); in CI that's the checkout. Don't commit the rewri
 
 Written (git-ignored):
     assets/ms/models/count/                              the count face's models and the copies
-    assets/minecraft/items/leather_horse_armor.json      the 1.21.4 item definition
+    assets/minecraft/items/leather_horse_armor.json      the 1.21.4 item definition (and the upgrader's other
+                                                         definitions get the count face in a screen too)
     assets/minecraft/textures/item/custom/count.png      the count face's markers
 """
 import json, math, os, shutil, sys
@@ -596,9 +597,59 @@ def items():
         write_json(path, {"model": {"type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data",
                                     "fallback": fallback, "entries": entries}})
         print("%s: %d in the item definition" % (material, len(entries)))
+    screen_count_faces(set(sources))
     # the flat and 3D copies are for the packs before 1.21.4
     shutil.rmtree(os.path.join(COUNT_MODELS, "flat"), ignore_errors=True)
     shutil.rmtree(os.path.join(COUNT_MODELS, "solid"), ignore_errors=True)
+
+
+
+# Block items (a crop's seed, a flower) are drawn with their block's render type, not the item shader, so a count
+# face can't go on them: their icons are copied onto CARRIER instead, a block item's custom model data plus its
+# offset here, for the plugin to send in a screen where slot text rides on them (ItemCount's BLOCK_ICONS).
+BLOCK_ICONS = {"potato": 1000000, "carrot": 2000000, "oxeye_daisy": 3000000}
+CARRIER = "paper"
+
+
+def screen_count_faces(done):
+    """Every other item the pack defines (the upgrader's definitions: menu icons on hoes, pickaxes, bones, ...) gets
+    the count face over its icon in a screen too, so a menu's slot text can ride on it as on an item's (the plugin's
+    SlotText, for clients from 1.21.6, which sends these with a dye in their display tag: ViaVersion hands it to the
+    client as dyed_color whatever the item). Never dyed, it draws nothing. A block item's icons go onto CARRIER
+    (BLOCK_ICONS). Only from 1.21.4, the item definitions: before it these items have no count face."""
+    count = {"type": "minecraft:model", "model": "ms:count/overlay",
+             "tints": [{"type": "minecraft:dye", "default": UNDYED}]}
+
+    def in_screen(model):
+        return {"type": "minecraft:select", "property": "minecraft:display_context",
+                "cases": [{"when": "gui", "model": {"type": "minecraft:composite", "models": [model, count]}}],
+                "fallback": model}
+
+    wrapped, carried, oversized = 0, [], False
+    for name in sorted(os.listdir(ITEMS)):
+        material = name[:-len(".json")]
+        if not name.endswith(".json") or material in done or material == CARRIER:
+            continue
+        path = os.path.join(ITEMS, name)
+        definition = read_json(path)
+        model = definition.get("model")
+        if model is None or "ms:count/overlay" in json.dumps(model):
+            continue
+        if material in BLOCK_ICONS:
+            if model.get("type") in ("range_dispatch", "minecraft:range_dispatch") and "custom_model_data" in model.get("property", ""):
+                carried += [dict(e, threshold=e["threshold"] + BLOCK_ICONS[material]) for e in model.get("entries", [])]
+                oversized |= definition.get("oversized_in_gui", False)
+            continue
+        definition["model"] = in_screen(model)
+        write_json(path, definition)
+        wrapped += 1
+    vanilla = {"type": "minecraft:model", "model": "minecraft:item/" + CARRIER}
+    carrier = {"model": in_screen({"type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data",
+                                   "fallback": vanilla, "entries": sorted(carried, key=lambda e: e["threshold"])})}
+    if oversized:
+        carrier["oversized_in_gui"] = True
+    write_json(os.path.join(ITEMS, CARRIER + ".json"), carrier)
+    print("%d other items with a count face in a screen; %d block item icons on %s" % (wrapped, len(carried), CARRIER))
 
 
 def migrate(path):
