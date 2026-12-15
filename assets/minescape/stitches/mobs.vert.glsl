@@ -22,7 +22,9 @@ const ivec3 MAGIC = ivec3(77, 66, 52);
 const int FACE_TEXELS = 28;
 // a face record's uvs of its texels are in this many parts of a texel
 const float CONTENT_UNIT = 16384.0;
-const int KEY_TEXELS = 6;
+const int KEY_TEXELS = 5;
+// a keyframe's rotation leaves out its largest component: the other three are within this of 0
+const float ROOT_HALF = 0.70710678;
 const int LOOP = 1;
 const int ONCE = 2;
 const int NO_CLIP = 31;
@@ -126,24 +128,21 @@ vec2 texelsAt(ivec2 origin, int size, int face, int k) {
     return vec2(number(record(origin, size, at)), number(record(origin, size, at + 1))) / CONTENT_UNIT;
 }
 
-vec4 keyRotation(ivec2 origin, int size, int at) {
-    ivec4 a = record(origin, size, at);
-    ivec4 b = record(origin, size, at + 1);
-    vec4 q = vec4(a.r * 16 + (a.g >> 4), (a.g & 15) * 256 + a.b, b.r * 16 + (b.g >> 4), (b.g & 15) * 256 + b.b);
-    return q / 4095.0 * 2.0 - 1.0;
-}
-
-vec3 keyOffset(ivec2 origin, int size, int at) {
+// A bone's keyframe, five 24-bit numbers: 0 which of the rotation's components is left out (its largest, 2 bits) and
+// two of the other three (11 bits each), 1 the third (11) and the x scale (12, in 1024ths), 2 and 3 the offset, 4 the y
+// and z scales (12 each).
+void key(ivec2 origin, int size, int at, out vec4 q, out vec3 offset, out vec3 grow) {
+    int w0 = number(record(origin, size, at));
+    int w1 = number(record(origin, size, at + 1));
+    int w4 = number(record(origin, size, at + 4));
+    vec3 c = vec3((w0 >> 11) & 2047, w0 & 2047, w1 >> 13) / 2047.0 * (2.0 * ROOT_HALF) - ROOT_HALF;
+    float big = sqrt(max(0.0, 1.0 - dot(c, c)));
+    int left = w0 >> 22;
+    q = left == 0 ? vec4(big, c) : left == 1 ? vec4(c.x, big, c.yz) : left == 2 ? vec4(c.xy, big, c.z) : vec4(c, big);
     ivec4 a = record(origin, size, at + 2);
     ivec4 b = record(origin, size, at + 3);
-    return vec3(a.r * 256 + a.g, a.b * 256 + b.r, b.g * 256 + b.b) / 512.0 - 64.0;
-}
-
-// the bone's scale along each of its own axes (x, y, z), in 16384ths
-vec3 keyScale(ivec2 origin, int size, int at) {
-    ivec4 a = record(origin, size, at + 4);
-    ivec4 b = record(origin, size, at + 5);
-    return vec3(a.r * 256 + a.g, a.b * 256 + b.r, b.g * 256 + b.b) / 16384.0;
+    offset = vec3(a.r * 256 + a.g, a.b * 256 + b.r, b.g * 256 + b.b) / 512.0 - 64.0;
+    grow = vec3((w1 >> 1) & 4095, w4 >> 12, w4 & 4095) / 1024.0;
 }
 
 // Whether a clip moves the model at this time: not the resting pose, nor a once-clip that has ended.
@@ -176,11 +175,17 @@ void pose(ivec2 origin, int size, int clips, int keys, int bones, int bone, int 
     float k = f - float(f0);
     int k0 = keys + ((first + f0) * bones + bone) * KEY_TEXELS;
     int k1 = keys + ((first + f1) * bones + bone) * KEY_TEXELS;
-    vec4 q0 = keyRotation(origin, size, k0);
-    vec4 q1 = keyRotation(origin, size, k1);
+    vec4 q0;
+    vec4 q1;
+    vec3 o0;
+    vec3 o1;
+    vec3 g0;
+    vec3 g1;
+    key(origin, size, k0, q0, o0, g0);
+    key(origin, size, k1, q1, o1, g1);
     q = normalize(mix(q0, dot(q0, q1) < 0.0 ? -q1 : q1, k));
-    offset = mix(keyOffset(origin, size, k0), keyOffset(origin, size, k1), k);
-    grow = mix(keyScale(origin, size, k0), keyScale(origin, size, k1), k);
+    offset = mix(o0, o1, k);
+    grow = mix(g0, g1, k);
 }
 
 // A menu slot's draw of a mob on 26.3. From 1.21.6 a screen draws an item into its own slot of an atlas of items, an

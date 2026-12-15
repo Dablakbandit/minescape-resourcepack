@@ -25,13 +25,14 @@ model's textures it reads, in one S x S sprite (S a multiple of 64 up to 1024; t
                         mob drawn solid; or the face is all clear: then alpha 1, which no client draws
   the bottom row        header: magic at x 0 and x S - 1, then where the clips and keyframes start, the bone count, the
                         head display's scale (in 4096ths)
-  up from the header    records, row-major from the row above it: faces (20 texels), clips (2), keyframes (6 a bone
+  up from the header    records, row-major from the row above it: faces (20 texels), clips (2), keyframes (5 a bone
                         a frame), alpha 254
 
 A face record: bone and whether its corners wind against its outward normal; its uv rect in the sprite (u0 v0 u1 v1);
 where the model rests at each rect corner (min-min, max-min, max-max, min-max); where 26.3's tilted model draws each;
-where the face's texels are at each of those corners (u, v in the sprite, in 16384ths of a texel). A keyframe: the bone's model-space transform there, a rotation (quaternion), an offset
-and a scale along each of the bone's own axes: posed = rotate(q, scale * rest) + offset (split()). A clip: its first frame, its frames, how it ends
+where the face's texels are at each of those corners (u, v in the sprite, in 16384ths of a texel). A keyframe: the bone's model-space transform there, a rotation (quaternion, its largest
+component left out: 2 bits say which, 11 each the other three), an offset (16 bits an axis) and a scale along each of the
+bone's own axes (12 bits each, in 1024ths, up to 4): posed = rotate(q, scale * rest) + offset (split()). A clip: its first frame, its frames, how it ends
 (0 hold the last frame, 1 loop, 2 back to rest) and how many ticks the clip before it fades into it over. A looping
 clip plays on the game's clock (its phase the game time mod its length), any other from the tick the dye says.
 
@@ -105,7 +106,9 @@ MAGIC = (0x4D, 0x42, 0x34)
 FACE_TEXELS = 28
 # a face record's texel uvs are in this many parts of a texel
 CONTENT_UNIT = 16384
-KEY_TEXELS = 6
+KEY_TEXELS = 5
+# a keyframe's rotation leaves out its largest component: the other three are within this of 0
+ROOT_HALF = math.sqrt(0.5)
 HOLD, LOOP, ONCE = 0, 1, 2
 SIZES = tuple(range(64, 1025, 64))
 END = {"loop": LOOP, "hold": HOLD, "once": ONCE}
@@ -322,18 +325,20 @@ class Sprite:
                 if bi in middles:
                     t = t + (m - r @ np.diag(s)) @ middles[bi]
                 q = quaternion(r)
-                qe = [int(round((c + 1) / 2 * 4095)) for c in q]
+                # the rotation's largest component left out, made positive (the other three are then within 1/sqrt 2
+                # of 0, and it is the square root of what they leave of 1)
+                left = int(np.argmax(np.abs(q)))
+                q = q if q[left] >= 0 else -q
+                qe = [int(round((c / ROOT_HALF + 1) / 2 * 2047)) for i, c in enumerate(q) if i != left]
                 te = [int(round((c + 64) * 512)) for c in t]
                 assert all(0 <= v < 65536 for v in te), t
-                se = [int(round(c * 16384)) for c in s]
-                assert all(0 <= v < 65536 for v in se), s
+                se = [int(round(c * 1024)) for c in s]
+                assert all(0 <= v < 4096 for v in se), s
                 at = keys_at + (fi * self.bones + bi) * KEY_TEXELS
-                put(at, (qe[0] >> 4, ((qe[0] & 15) << 4) | (qe[1] >> 8), qe[1] & 255))
-                put(at + 1, (qe[2] >> 4, ((qe[2] & 15) << 4) | (qe[3] >> 8), qe[3] & 255))
+                for i, e in ((0, left << 22 | qe[0] << 11 | qe[1]), (1, qe[2] << 13 | se[0] << 1), (4, se[1] << 12 | se[2])):
+                    put(at + i, (e >> 16, (e >> 8) & 255, e & 255))
                 put(at + 2, (te[0] >> 8, te[0] & 255, te[1] >> 8))
                 put(at + 3, (te[1] & 255, te[2] >> 8, te[2] & 255))
-                put(at + 4, (se[0] >> 8, se[0] & 255, se[1] >> 8))
-                put(at + 5, (se[1] & 255, se[2] >> 8, se[2] & 255))
         h = self.size - 1
         self.img.putpixel((0, h), (*MAGIC, MARK))
         self.img.putpixel((1, h), (clips_at >> 16, (clips_at >> 8) & 255, clips_at & 255, MARK))
