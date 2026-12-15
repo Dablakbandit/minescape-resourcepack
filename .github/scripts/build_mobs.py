@@ -813,6 +813,11 @@ def placement(d, mob):
                         posed.append(f * (rest[owner[uid]] @ np.append(p, 1.0))[:3] + shift)
         plo, phi = np.min(posed, axis=0), np.max(posed, axis=0)
         centring = affine(np.eye(3), np.array([8 - (plo[0] + phi[0]) / 2, 0.0, 8 - (plo[2] + phi[2]) / 2]))
+        if "centre" in mob:
+            # the model's own point (x and z, in its units) to stand over the stand and turn about, where its middle
+            # isn't its body's (a mob holding a long weapon out in front: Bryophyta's club)
+            cx, cz = (float(v) for v in mob["centre"])
+            centring = affine(np.eye(3), np.array([8 - (f * cx + shift[0]), 0.0, 8 - (f * cz + shift[2])]))
     return lo, hi, anchored, reach, f, shift, centring
 
 
@@ -832,6 +837,15 @@ def dropped(box, drop):
     if bottom < 0 <= box[1]:
         bottom = 0.0
     return [box[0], round(bottom, 2) + 0.0, box[2], box[3], round(box[4] - drop, 2) + 0.0, box[5]]
+
+
+def about_stand(box, mob):
+    """A hitbox as big, its middle over the stand, for a mob given a "centre" (placement()): the plugin's box turns
+    with no mob, so one out in front of where it turns would be clicked there whichever way it faced."""
+    if "centre" not in mob:
+        return box
+    hx, hz = (box[3] - box[0]) / 2, (box[5] - box[2]) / 2
+    return [round(-hx, 2) + 0.0, box[1], round(-hz, 2) + 0.0, round(hx, 2) + 0.0, box[4], round(hz, 2) + 0.0]
 
 
 def cube_hitbox(cubes, f, shift, centring, scale, drop=0.0):
@@ -1224,7 +1238,7 @@ def build(mob, write=True):
     fitted_box = [float(v) for v in (-half_x, 0, -half_z, half_x, height, half_z)]
     # both where the model is drawn, so lowered or raised with it by its drop (the name above it stands at the top)
     if boxes:
-        hitbox = cube_hitbox(boxes, f, shift, centring, scale, drop)
+        hitbox = about_stand(cube_hitbox(boxes, f, shift, centring, scale, drop), mob)
     else:
         hitbox = dropped([round(v, 2) for v in fitted_box], drop)
     print("%s (%d): %d bones, %d faces (%d inside their own bone left out), %d x %d sprite, hitbox %s%s"

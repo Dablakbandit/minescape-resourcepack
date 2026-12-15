@@ -280,6 +280,9 @@ def build_mob(mob, out, shared=None):
     anchored = bool(mob.get("origin", False))
     # a mob's middle over the stand, a prop's own origin (as build_mobs.py places them)
     shift = np.zeros(3) if anchored else np.array([-(lo[0] + hi[0]) / 2, 0.0, -(lo[2] + hi[2]) / 2])
+    if not anchored and "centre" in mob:
+        # the model's own point to turn about, where its middle isn't its body's (build_mobs.py's "centre")
+        shift = np.array([-float(mob["centre"][0]), 0.0, -float(mob["centre"][1])])
 
     atlas = Atlas()
     per = {}
@@ -358,7 +361,7 @@ def build_mob(mob, out, shared=None):
     if boxes and not anchored:
         # the model's hitbox cube, exactly as build_mobs.py turns it into the plugin's (run/mobs.json)
         _, _, _, _, jf, jshift, jcentring = build_mobs.placement(d, mob)
-        hitbox = build_mobs.cube_hitbox(boxes, jf, jshift, jcentring, float(mob.get("scale", 1)))
+        hitbox = build_mobs.about_stand(build_mobs.cube_hitbox(boxes, jf, jshift, jcentring, float(mob.get("scale", 1))), mob)
 
     reach = max(abs(lo[0] + shift[0]), abs(hi[0] + shift[0]), abs(lo[2] + shift[2]), abs(hi[2] + shift[2])) / 16.0
     bounds = (2 * reach + 1, max(1.0, hi[1] / 16.0 + 1), hi[1] / 32.0)
