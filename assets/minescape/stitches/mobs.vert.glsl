@@ -22,7 +22,7 @@ const ivec3 MAGIC = ivec3(77, 66, 52);
 const int FACE_TEXELS = 28;
 // a face record's uvs of its texels are in this many parts of a texel
 const float CONTENT_UNIT = 16384.0;
-const int KEY_TEXELS = 5;
+const int KEY_TEXELS = 6;
 const int LOOP = 1;
 const int ONCE = 2;
 const int NO_CLIP = 31;
@@ -139,9 +139,11 @@ vec3 keyOffset(ivec2 origin, int size, int at) {
     return vec3(a.r * 256 + a.g, a.b * 256 + b.r, b.g * 256 + b.b) / 512.0 - 64.0;
 }
 
-float keyScale(ivec2 origin, int size, int at) {
+// the bone's scale along each of its own axes (x, y, z), in 16384ths
+vec3 keyScale(ivec2 origin, int size, int at) {
     ivec4 a = record(origin, size, at + 4);
-    return float(a.r * 256 + a.g) / 16384.0;
+    ivec4 b = record(origin, size, at + 5);
+    return vec3(a.r * 256 + a.g, a.b * 256 + b.r, b.g * 256 + b.b) / 16384.0;
 }
 
 // Whether a clip moves the model at this time: not the resting pose, nor a once-clip that has ended.
@@ -155,12 +157,12 @@ bool posing(ivec2 origin, int size, int clips, int clip, float ticks) {
 }
 
 // A bone's transform in a clip, ticks into it (a looping clip plays on the game's clock instead): rotation,
-// offset and scale; the resting pose's where the clip is 0 or a once-clip has ended.
+// offset and scale along each of the bone's axes; the resting pose's where the clip is 0 or a once-clip has ended.
 void pose(ivec2 origin, int size, int clips, int keys, int bones, int bone, int clip, float ticks, float now,
-          out vec4 q, out vec3 offset, out float grow) {
+          out vec4 q, out vec3 offset, out vec3 grow) {
     q = vec4(0.0, 0.0, 0.0, 1.0);
     offset = vec3(0.0);
-    grow = 1.0;
+    grow = vec3(1.0);
     if (!posing(origin, size, clips, clip, ticks)) {
         return;
     }
@@ -347,20 +349,23 @@ void stitch_vertex(inout StitchVertex v) {
     int bone = record(origin, size, at).r;
     vec4 q;
     vec3 offset;
-    float grow;
+    vec3 grow;
     pose(origin, size, clips, keys, bones, bone, clip, since, now, q, offset, grow);
     if (fading) {
         // the clip before goes on from where it was, fading into this one
         vec4 qb;
         vec3 ob;
-        float gb;
+        vec3 gb;
         pose(origin, size, clips, keys, bones, bone, before, float(beforeAt) + since, now, qb, ob, gb);
         float w = smoothstep(0.0, 1.0, since / float(blend));
         q = normalize(mix(qb, dot(qb, q) < 0.0 ? -q : q, w));
         offset = mix(ob, offset, w);
         grow = mix(gb, grow, w);
     }
-    vec3 posed = grow * rotate(q, rest) + offset;
+    // the bone scales along its own axes, then turns; a normal by the inverse of that scale (times the other two axes'
+    // scales: the same direction, and a scale of 0 divides nothing), at its own length
+    vec3 posed = rotate(q, grow * rest) + offset;
+    vec3 n = restNormal * grow.yzx * grow.zxy;
     v.position += scale * (turn * (posed - here));
-    v.normal = turn * rotate(q, restNormal);
+    v.normal = turn * rotate(q, dot(n, n) > 0.0 ? normalize(n) * length(restNormal) : restNormal);
 }

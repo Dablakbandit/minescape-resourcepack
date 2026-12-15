@@ -25,13 +25,13 @@ model's textures it reads, in one S x S sprite (S a multiple of 64 up to 1024; t
                         mob drawn solid; or the face is all clear: then alpha 1, which no client draws
   the bottom row        header: magic at x 0 and x S - 1, then where the clips and keyframes start, the bone count, the
                         head display's scale (in 4096ths)
-  up from the header    records, row-major from the row above it: faces (20 texels), clips (2), keyframes (5 a bone
+  up from the header    records, row-major from the row above it: faces (20 texels), clips (2), keyframes (6 a bone
                         a frame), alpha 254
 
 A face record: bone and whether its corners wind against its outward normal; its uv rect in the sprite (u0 v0 u1 v1);
 where the model rests at each rect corner (min-min, max-min, max-max, min-max); where 26.3's tilted model draws each;
 where the face's texels are at each of those corners (u, v in the sprite, in 16384ths of a texel). A keyframe: the bone's model-space transform there, a rotation (quaternion), an offset
-and a uniform scale: posed = scale * rotate(q, rest) + offset. A clip: its first frame, its frames, how it ends
+and a scale along each of the bone's own axes: posed = rotate(q, scale * rest) + offset (split()). A clip: its first frame, its frames, how it ends
 (0 hold the last frame, 1 loop, 2 back to rest) and how many ticks the clip before it fades into it over. A looping
 clip plays on the game's clock (its phase the game time mod its length), any other from the tick the dye says.
 
@@ -105,7 +105,7 @@ MAGIC = (0x4D, 0x42, 0x34)
 FACE_TEXELS = 28
 # a face record's texel uvs are in this many parts of a texel
 CONTENT_UNIT = 16384
-KEY_TEXELS = 5
+KEY_TEXELS = 6
 HOLD, LOOP, ONCE = 0, 1, 2
 SIZES = tuple(range(64, 1025, 64))
 END = {"loop": LOOP, "hold": HOLD, "once": ONCE}
@@ -207,12 +207,18 @@ def quaternion(m):
 
 
 def split(m):
-    """A 3x3 rotation times a uniform scale, as (rotation, scale)."""
-    s = float(np.cbrt(abs(np.linalg.det(m))))
-    if s < 1e-6:
-        # scaled to nothing (a bone a clip makes vanish): no turn left to keep, and dividing by it would be NaN
-        return np.eye(3), 0.0
-    return m / s, s
+    """A bone's 3x3 as a rotation times a scale along each of its axes, (rotation, [x, y, z] scales): the scales are its
+    columns' lengths (each axis of the bone keeps its length) and the rotation the nearest to its columns made unit
+    (the polar factor). That is exact (m = rotation @ diag(scales)) unless the bone's axes aren't square, which a bone
+    turned inside a parent scaled unevenly makes (shear): then their directions are the nearest square ones."""
+    s = np.linalg.norm(m, axis=0)
+    kept = s > 1e-6
+    # an axis scaled to nothing (a bone a clip makes vanish, or flattens) has no direction: it takes its rest one
+    n = np.where(kept, m / np.where(kept, s, 1.0), np.eye(3))
+    u, _, vt = np.linalg.svd(n)
+    if np.linalg.det(u @ vt) < 0:
+        u[:, -1] = -u[:, -1]
+    return u @ vt, np.where(kept, s, 0.0)
 
 
 class Sprite:
@@ -305,20 +311,29 @@ class Sprite:
             put(clips_at + 2 * (c + 1), (first >> 8, first & 255, frames))
             put(clips_at + 2 * (c + 1) + 1, (end, blend, 0))
         keys_at = clips_at + 2 * (len(self.clips) + 1)
+        # each bone's middle (of its faces' corners at rest), where a sheared bone (split()) is placed exactly
+        middles = {}
+        for bone, _, corners, _, _, _ in self.faces:
+            middles.setdefault(bone, []).extend(corners)
+        middles = {bone: np.mean(np.array(c, float), axis=0) for bone, c in middles.items()}
         for fi, frame in enumerate(self.keys):
             for bi, (m, t) in enumerate(frame):
                 r, s = split(m)
+                if bi in middles:
+                    t = t + (m - r @ np.diag(s)) @ middles[bi]
                 q = quaternion(r)
                 qe = [int(round((c + 1) / 2 * 4095)) for c in q]
                 te = [int(round((c + 64) * 512)) for c in t]
                 assert all(0 <= v < 65536 for v in te), t
-                se = int(round(s * 16384))
+                se = [int(round(c * 16384)) for c in s]
+                assert all(0 <= v < 65536 for v in se), s
                 at = keys_at + (fi * self.bones + bi) * KEY_TEXELS
                 put(at, (qe[0] >> 4, ((qe[0] & 15) << 4) | (qe[1] >> 8), qe[1] & 255))
                 put(at + 1, (qe[2] >> 4, ((qe[2] & 15) << 4) | (qe[3] >> 8), qe[3] & 255))
                 put(at + 2, (te[0] >> 8, te[0] & 255, te[1] >> 8))
                 put(at + 3, (te[1] & 255, te[2] >> 8, te[2] & 255))
-                put(at + 4, (se >> 8, se & 255, 0))
+                put(at + 4, (se[0] >> 8, se[0] & 255, se[1] >> 8))
+                put(at + 5, (se[1] & 255, se[2] >> 8, se[2] & 255))
         h = self.size - 1
         self.img.putpixel((0, h), (*MAGIC, MARK))
         self.img.putpixel((1, h), (clips_at >> 16, (clips_at >> 8) & 255, clips_at & 255, MARK))
@@ -579,8 +594,6 @@ def check(d, mob):
                             errors.append("%s: %s is %r; keyframes must be plain numbers, not Molang" % (where, axis, v))
                 if k.get("interpolation", "linear") != "linear":
                     warnings.append("%s is %s, which plays as linear" % (where, k.get("interpolation")))
-                if k.get("channel") == "scale" and len(values) >= 3 and max(values[:3]) - min(values[:3]) > 1e-4:
-                    warnings.append("%s scales %s unevenly; it plays as an even scale" % (where, "/".join("%g" % v for v in values[:3])))
     return errors, warnings
 
 
