@@ -39,7 +39,8 @@ Each animation is sampled once a game tick as Blockbench poses it: a bone turns 
 plus the keyframe's (Z then Y then X, right-handed), moves by the keyframe's position and scales by its scale,
 inside its parent; Blockbench 5.2.2's own poses of the mithril dragon match these to 0.001 units. A face hidden
 inside another cube of its own bone is left out, with its texels (the two never move apart), unless that cube is
-see-through: part-clear texels (a translucent robe shows the bones inside it).
+see-through: texels not opaque (a translucent robe shows the bones inside it, a cut-out cloth the cubes inside
+its box).
 
 Every face's uv is inset an eighth of a texel from its edges (INSET), which nothing else in the atlas has: the side of
 its texel a vertex's uv sits says which corner of its face it is, and that it is a mob's.
@@ -951,10 +952,11 @@ def build(mob, write=True):
             v1 = v0 + 1
         return src, (u0, v0, u1, v1)
 
-    # Whether a cube is see-through: a texel of a face it draws part-clear (alpha 1 to 254). It hides nothing inside
+    # Whether a cube is see-through: a texel of a face it draws not opaque (alpha below 255). It hides nothing inside
     # it: the ankou's skeleton inside its translucent robe, culled as hidden, left the animated ankou an empty red
-    # ghost where its static model shows the bones through. A cube with only fully clear (cut out) texels still hides
-    # what is inside it, as before.
+    # ghost where its static model shows the bones through; and a cut-out plane (a screaming banshee's trailing cloth,
+    # a box with only its two zigzag sides drawn) shows what is inside its box through its clear texels, the strips
+    # that close the cloth's edges, which were culled as hidden and left holes along the bottom of the robe.
     see_through = {}
 
     def is_see_through(uid):
@@ -965,7 +967,7 @@ def build(mob, write=True):
                     continue
                 src, uv = face_uv(fd)
                 alpha = face_texels(np.asarray(src, dtype=np.uint8), uv)[..., 3]
-                if np.any((alpha > 0) & (alpha < 255)):
+                if np.any(alpha < 255):
                     see_through[uid] = True
                     break
         return see_through[uid]
