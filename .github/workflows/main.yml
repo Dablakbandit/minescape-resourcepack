@@ -267,9 +267,11 @@ jobs:
           gh release edit "$DRAFT" --tag patreon --title patreon --draft=false --latest
 
       - name: Fetch the zips for the public release
+        # with the pack data the plugin reads from the release its world's players are sent: noted.txt (each
+        # item's noted icon) and the font sizes, mobs, frame bounds and poses
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.public_release == 'true'
         run: |
-          gh release download patreon -p 'patreon*.zip' -p '20*.zip' -p '21*.zip' -p 'fonts.json*' -p 'mobs.json*' -p 'frame_bounds.json*' -p 'poses.json*'
+          gh release download patreon -p 'patreon*.zip' -p '20*.zip' -p '21*.zip' -p 'fonts.json*' -p 'mobs.json*' -p 'frame_bounds.json*' -p 'poses.json*' -p 'noted.txt'
           for file in $BEDROCK_FILES; do gh release download patreon -p "$file" -p "$file.sha1"; done
 
       - name: Rename files for public release
@@ -296,7 +298,7 @@ jobs:
           gh release create resourcepack --title Resourcepack --notes '' --latest
           bedrock=()
           for file in $BEDROCK_FILES; do bedrock+=("$file" "$file.sha1"); done
-          ls resourcepack*.zip resourcepack*.zip.sha1 fonts.json fonts.json.sha1 mobs.json mobs.json.sha1 frame_bounds.json frame_bounds.json.sha1 poses.json poses.json.sha1 "${bedrock[@]}" | xargs -P 8 -I{} gh release upload resourcepack {}
+          ls resourcepack*.zip resourcepack*.zip.sha1 noted.txt fonts.json fonts.json.sha1 mobs.json mobs.json.sha1 frame_bounds.json frame_bounds.json.sha1 poses.json poses.json.sha1 "${bedrock[@]}" | xargs -P 8 -I{} gh release upload resourcepack {}
 
       - name: Update pack on server
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.public_release == 'true'

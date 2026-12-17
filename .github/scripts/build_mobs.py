@@ -30,15 +30,18 @@ model's textures it reads, in one S x S sprite (S a multiple of 64 up to 1024; t
 
 A face record: bone and whether its corners wind against its outward normal; its uv rect in the sprite (u0 v0 u1 v1);
 where the model rests at each rect corner (min-min, max-min, max-max, min-max); where 26.3's tilted model draws each;
-where the face's texels are at each of those corners (u, v in the sprite, in 16384ths of a texel). A keyframe: the bone's model-space transform there, a rotation (quaternion), an offset
-and a uniform scale: posed = scale * rotate(q, rest) + offset. A clip: its first frame, its frames, how it ends
+where the face's texels are at each of those corners (u, v in the sprite, in 16384ths of a texel). A keyframe: the bone's model-space transform there, a rotation (quaternion, its largest
+component left out: 2 bits say which, 11 each the other three), an offset (16 bits an axis) and a scale along each of the
+bone's own axes (12 bits each, in 1024ths, up to 4): posed = rotate(q, scale * rest) + offset (split()). A clip: its first frame, its frames, how it ends
 (0 hold the last frame, 1 loop, 2 back to rest) and how many ticks the clip before it fades into it over. A looping
 clip plays on the game's clock (its phase the game time mod its length), any other from the tick the dye says.
 
 Each animation is sampled once a game tick as Blockbench poses it: a bone turns about its pivot by its rest rotation
 plus the keyframe's (Z then Y then X, right-handed), moves by the keyframe's position and scales by its scale,
 inside its parent; Blockbench 5.2.2's own poses of the mithril dragon match these to 0.001 units. A face hidden
-inside another cube of its own bone is left out, with its texels (the two never move apart).
+inside another cube of its own bone is left out, with its texels (the two never move apart), unless that cube is
+see-through: texels not opaque (a translucent robe shows the bones inside it, a cut-out cloth the cubes inside
+its box).
 
 Every face's uv is inset an eighth of a texel from its edges (INSET), which nothing else in the atlas has: the side of
 its texel a vertex's uv sits says which corner of its face it is, and that it is a mob's.
@@ -104,6 +107,8 @@ FACE_TEXELS = 28
 # a face record's texel uvs are in this many parts of a texel
 CONTENT_UNIT = 16384
 KEY_TEXELS = 5
+# a keyframe's rotation leaves out its largest component: the other three are within this of 0
+ROOT_HALF = math.sqrt(0.5)
 HOLD, LOOP, ONCE = 0, 1, 2
 SIZES = tuple(range(64, 1025, 64))
 END = {"loop": LOOP, "hold": HOLD, "once": ONCE}
@@ -118,6 +123,9 @@ GROUND = -(1.501 - 1 / 16 + 0.25) * 16 / 0.625
 HEAD_ITEM = 0.625 / 16
 # how far in from a face's edges its uv sits, in texels: a mob's mark (see the top)
 INSET = 0.125
+# a tilted model's faces (TILTED_OVERLAY) sit further in, which tells the stitch the face it has is tilted: a shader
+# pack's program on 26.3 still shares a quad's corners, and measures the turn from them, against the tilted rest
+TILTED_INSET = 0.3125
 # the cube angles every Minecraft version takes (from 1.21.6 any angle, but not before)
 CUBE_ANGLES = (-45.0, -22.5, 0.0, 22.5, 45.0)
 MAX_FRAMES = 255
@@ -202,12 +210,18 @@ def quaternion(m):
 
 
 def split(m):
-    """A 3x3 rotation times a uniform scale, as (rotation, scale)."""
-    s = float(np.cbrt(abs(np.linalg.det(m))))
-    if s < 1e-6:
-        # scaled to nothing (a bone a clip makes vanish): no turn left to keep, and dividing by it would be NaN
-        return np.eye(3), 0.0
-    return m / s, s
+    """A bone's 3x3 as a rotation times a scale along each of its axes, (rotation, [x, y, z] scales): the scales are its
+    columns' lengths (each axis of the bone keeps its length) and the rotation the nearest to its columns made unit
+    (the polar factor). That is exact (m = rotation @ diag(scales)) unless the bone's axes aren't square, which a bone
+    turned inside a parent scaled unevenly makes (shear): then their directions are the nearest square ones."""
+    s = np.linalg.norm(m, axis=0)
+    kept = s > 1e-6
+    # an axis scaled to nothing (a bone a clip makes vanish, or flattens) has no direction: it takes its rest one
+    n = np.where(kept, m / np.where(kept, s, 1.0), np.eye(3))
+    u, _, vt = np.linalg.svd(n)
+    if np.linalg.det(u @ vt) < 0:
+        u[:, -1] = -u[:, -1]
+    return u @ vt, np.where(kept, s, 0.0)
 
 
 class Sprite:
@@ -300,20 +314,31 @@ class Sprite:
             put(clips_at + 2 * (c + 1), (first >> 8, first & 255, frames))
             put(clips_at + 2 * (c + 1) + 1, (end, blend, 0))
         keys_at = clips_at + 2 * (len(self.clips) + 1)
+        # each bone's middle (of its faces' corners at rest), where a sheared bone (split()) is placed exactly
+        middles = {}
+        for bone, _, corners, _, _, _ in self.faces:
+            middles.setdefault(bone, []).extend(corners)
+        middles = {bone: np.mean(np.array(c, float), axis=0) for bone, c in middles.items()}
         for fi, frame in enumerate(self.keys):
             for bi, (m, t) in enumerate(frame):
                 r, s = split(m)
+                if bi in middles:
+                    t = t + (m - r @ np.diag(s)) @ middles[bi]
                 q = quaternion(r)
-                qe = [int(round((c + 1) / 2 * 4095)) for c in q]
+                # the rotation's largest component left out, made positive (the other three are then within 1/sqrt 2
+                # of 0, and it is the square root of what they leave of 1)
+                left = int(np.argmax(np.abs(q)))
+                q = q if q[left] >= 0 else -q
+                qe = [int(round((c / ROOT_HALF + 1) / 2 * 2047)) for i, c in enumerate(q) if i != left]
                 te = [int(round((c + 64) * 512)) for c in t]
                 assert all(0 <= v < 65536 for v in te), t
-                se = int(round(s * 16384))
+                se = [int(round(c * 1024)) for c in s]
+                assert all(0 <= v < 4096 for v in se), s
                 at = keys_at + (fi * self.bones + bi) * KEY_TEXELS
-                put(at, (qe[0] >> 4, ((qe[0] & 15) << 4) | (qe[1] >> 8), qe[1] & 255))
-                put(at + 1, (qe[2] >> 4, ((qe[2] & 15) << 4) | (qe[3] >> 8), qe[3] & 255))
+                for i, e in ((0, left << 22 | qe[0] << 11 | qe[1]), (1, qe[2] << 13 | se[0] << 1), (4, se[1] << 12 | se[2])):
+                    put(at + i, (e >> 16, (e >> 8) & 255, e & 255))
                 put(at + 2, (te[0] >> 8, te[0] & 255, te[1] >> 8))
                 put(at + 3, (te[1] & 255, te[2] >> 8, te[2] & 255))
-                put(at + 4, (se >> 8, se & 255, 0))
         h = self.size - 1
         self.img.putpixel((0, h), (*MAGIC, MARK))
         self.img.putpixel((1, h), (clips_at >> 16, (clips_at >> 8) & 255, clips_at & 255, MARK))
@@ -422,6 +447,15 @@ def euler_zyx(deg):
 
 
 TILT_M = None
+
+
+def tilted_uv(uv, size):
+    """A face's model uv moved from INSET to TILTED_INSET in from its edges, towards its middle."""
+    by = (TILTED_INSET - INSET) * 16 / size
+    u0, v0, u1, v1 = uv
+    su = 1 if u0 < u1 else -1
+    sv = 1 if v0 < v1 else -1
+    return [round(u0 + su * by, 6), round(v0 + sv * by, 6), round(u1 - su * by, 6), round(v1 - sv * by, 6)]
 
 
 def affine(m, t):
@@ -565,8 +599,6 @@ def check(d, mob):
                             errors.append("%s: %s is %r; keyframes must be plain numbers, not Molang" % (where, axis, v))
                 if k.get("interpolation", "linear") != "linear":
                     warnings.append("%s is %s, which plays as linear" % (where, k.get("interpolation")))
-                if k.get("channel") == "scale" and len(values) >= 3 and max(values[:3]) - min(values[:3]) > 1e-4:
-                    warnings.append("%s scales %s unevenly; it plays as an even scale" % (where, "/".join("%g" % v for v in values[:3])))
     return errors, warnings
 
 
@@ -800,6 +832,11 @@ def placement(d, mob):
                         posed.append(f * (rest[owner[uid]] @ np.append(p, 1.0))[:3] + shift)
         plo, phi = np.min(posed, axis=0), np.max(posed, axis=0)
         centring = affine(np.eye(3), np.array([8 - (plo[0] + phi[0]) / 2, 0.0, 8 - (plo[2] + phi[2]) / 2]))
+        if "centre" in mob:
+            # the model's own point (x and z, in its units) to stand over the stand and turn about, where its middle
+            # isn't its body's (a mob holding a long weapon out in front: Bryophyta's club)
+            cx, cz = (float(v) for v in mob["centre"])
+            centring = affine(np.eye(3), np.array([8 - (f * cx + shift[0]), 0.0, 8 - (f * cz + shift[2])]))
     return lo, hi, anchored, reach, f, shift, centring
 
 
@@ -819,6 +856,15 @@ def dropped(box, drop):
     if bottom < 0 <= box[1]:
         bottom = 0.0
     return [box[0], round(bottom, 2) + 0.0, box[2], box[3], round(box[4] - drop, 2) + 0.0, box[5]]
+
+
+def about_stand(box, mob):
+    """A hitbox as big, its middle over the stand, for a mob given a "centre" (placement()): the plugin's box turns
+    with no mob, so one out in front of where it turns would be clicked there whichever way it faced."""
+    if "centre" not in mob:
+        return box
+    hx, hz = (box[3] - box[0]) / 2, (box[5] - box[2]) / 2
+    return [round(-hx, 2) + 0.0, box[1], round(-hz, 2) + 0.0, round(hx, 2) + 0.0, box[4], round(hz, 2) + 0.0]
 
 
 def cube_hitbox(cubes, f, shift, centring, scale, drop=0.0):
@@ -910,9 +956,43 @@ def build(mob, write=True):
         q = turns[other].T @ (p - o) + o
         return all(min(e["from"][i], e["to"][i]) - 1e-4 <= q[i] <= max(e["from"][i], e["to"][i]) + 1e-4 for i in range(3))
 
+    def face_uv(fd):
+        """A face's texture and its uv rect in that texture's pixels."""
+        src, per = texture_of(fd["texture"])
+        u0, v0, u1, v1 = (round(c * per) for c in fd["uv"])
+        # a face whose uv is a point, or under a texel of a small texture (a solid colour), draws the texel
+        # there, as Blockbench does: at least one texel each way, inside the texture
+        if u0 == u1:
+            u0 = min(u0, src.width - 1)
+            u1 = u0 + 1
+        if v0 == v1:
+            v0 = min(v0, src.height - 1)
+            v1 = v0 + 1
+        return src, (u0, v0, u1, v1)
+
+    # Whether a cube is see-through: a texel of a face it draws not opaque (alpha below 255). It hides nothing inside
+    # it: the ankou's skeleton inside its translucent robe, culled as hidden, left the animated ankou an empty red
+    # ghost where its static model shows the bones through; and a cut-out plane (a screaming banshee's trailing cloth,
+    # a box with only its two zigzag sides drawn) shows what is inside its box through its clear texels, the strips
+    # that close the cloth's edges, which were culled as hidden and left holes along the bottom of the robe.
+    see_through = {}
+
+    def is_see_through(uid):
+        if uid not in see_through:
+            see_through[uid] = False
+            for fd in elements[uid]["faces"].values():
+                if fd.get("texture") is None or not fd.get("uv"):
+                    continue
+                src, uv = face_uv(fd)
+                alpha = face_texels(np.asarray(src, dtype=np.uint8), uv)[..., 3]
+                if np.any(alpha < 255):
+                    see_through[uid] = True
+                    break
+        return see_through[uid]
+
     def hidden(uid, face, inward=False):
         e = elements[uid]
-        others = [u for u in elements if u != uid and owner[u] == owner[uid]]
+        others = [u for u in elements if u != uid and owner[u] == owner[uid] and not is_see_through(u)]
         if not others:
             return False
         o = np.array(e["origin"], float)
@@ -930,20 +1010,11 @@ def build(mob, write=True):
         for face, fd in e["faces"].items():
             if fd.get("texture") is None or not fd.get("uv"):
                 continue
-            src, per = texture_of(fd["texture"])
-            u0, v0, u1, v1 = (round(c * per) for c in fd["uv"])
-            # a face whose uv is a point, or under a texel of a small texture (a solid colour), draws the texel
-            # there, as Blockbench does: at least one texel each way, inside the texture
-            if u0 == u1:
-                u0 = min(u0, src.width - 1)
-                u1 = u0 + 1
-            if v0 == v1:
-                v0 = min(v0, src.height - 1)
-                v1 = v0 + 1
+            src, uv = face_uv(fd)
             if hidden(uid, face):
                 culled += 1
                 continue
-            faces.append((uid, face, fd, (u0, v0, u1, v1), src, False))
+            faces.append((uid, face, fd, uv, src, False))
         # A cube with a face left out, where no other cube of its bone covers the gap, is open, and Blockbench draws
         # faces from both sides: through the gap its other faces show from inside (a dragon's mouth as it opens).
         # Minecraft draws a face from its front only, so each of an open cube's faces also gets a copy facing in, on
@@ -1117,6 +1188,7 @@ def build(mob, write=True):
         middle = (lo_j + hi_j) / 2
         t = dict(el)
         t["rotation"] = {"origin": [round(float(v), 4) for v in middle], "x": TILT[0], "y": TILT[1], "z": TILT[2]}
+        t["faces"] = {side: dict(f, uv=tilted_uv(f["uv"], size)) for side, f in el["faces"].items()}
         tilted_elements.append(t)
     box_lo = np.min([e["from"] for e in model_elements] + [e["to"] for e in model_elements], axis=0)
     box_hi = np.max([e["from"] for e in model_elements] + [e["to"] for e in model_elements], axis=0)
@@ -1186,7 +1258,7 @@ def build(mob, write=True):
     fitted_box = [float(v) for v in (-half_x, 0, -half_z, half_x, height, half_z)]
     # both where the model is drawn, so lowered or raised with it by its drop (the name above it stands at the top)
     if boxes:
-        hitbox = cube_hitbox(boxes, f, shift, centring, scale, drop)
+        hitbox = about_stand(cube_hitbox(boxes, f, shift, centring, scale, drop), mob)
     else:
         hitbox = dropped([round(v, 2) for v in fitted_box], drop)
     print("%s (%d): %d bones, %d faces (%d inside their own bone left out), %d x %d sprite, hitbox %s%s"

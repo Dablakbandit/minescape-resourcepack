@@ -1,5 +1,5 @@
 {
-  "_about": "Animated mobs: each an item on an armour stand's head, leather horse armour with this custom model data (from 100001, above every item's), its model a Blockbench model in mobs/models/ whose animations the item shader plays (build_mobs.py bakes them into the model's texture, the mobs stitch plays them). The item's dye names the clip, by the ids here, and when it started. clips are by the model's animation names; end is how a clip ends where the model's own loop setting isn't what the mob wants (loop, once: back to rest, hold: its last frame). scale is the model's size on the stand's head (at most 4); drop lowers it by that many blocks, so its feet meet the ground (or raises it, negative, for a mob that hovers); with none its model's y 0 stands on the ground. textures swaps the model's textures, by their names in it, for other PNGs of the same layout (paths from mobs/models/): the same model and animations in other colours (see _variants). The release publishes mobs.json (each mob's custom model data, clip ids, ticks and a hitbox fitted to the model), which the plugin reads: a mob type names its mob here in entity_info's animated.",
+  "_about": "Animated mobs: each an item on an armour stand's head, leather horse armour with this custom model data (from 100001, above every item's), its model a Blockbench model in mobs/models/ whose animations the item shader plays (build_mobs.py bakes them into the model's texture, the mobs stitch plays them). The item's dye names the clip, by the ids here, and when it started. clips are by the model's animation names; end is how a clip ends where the model's own loop setting isn't what the mob wants (loop, once: back to rest, hold: its last frame). scale is the model's size on the stand's head (at most 4); drop lowers it by that many blocks, so its feet meet the ground (or raises it, negative, for a mob that hovers); with none its model's y 0 stands on the ground. centre is the model's point (x, z in its units) that stands over the stand and that it turns about, for a mob whose middle isn't its body's (one holding a long weapon out in front); with none its middle at rest. textures swaps the model's textures, by their names in it, for other PNGs of the same layout (paths from mobs/models/): the same model and animations in other colours (see _variants). The release publishes mobs.json (each mob's custom model data, clip ids, ticks and a hitbox fitted to the model), which the plugin reads: a mob type names its mob here in entity_info's animated.",
   "_skillcapes": "Skillcape emotes are props played the same way: skillcape_<skill>, <skill> the skill's name in lower case as the plugin has it (skillcape_attack, skillcape_ranged, skillcape_runecrafting, skillcape_construction), \"origin\": true and one clip, emote, which ends holding its last frame. The plugin stands it at the player's feet facing where they face, plays it once and takes it away. The player stands at the model's origin facing +z (a mob's front), their right hand on -x. origin keeps the model's origin over the stand, not its middle, and draws it a block a 16 units (no scale): within 60 units of the origin and 117 tall. A trimmed cape plays its cape's. These props are placeholders after OSRS's emotes, each as long as the cape's emote there (cooking's, smithing's and woodcutting's capped at 11.5 s: a clip that doesn't loop must be under 12 s, since it's timed from the game time mod 240 ticks).",
   "_variants": "Texture variants, as armour has looks: an entry with \"base\": \"<mob>\" and \"textures\": {\"<texture name in the base's model>\": \"<png, a path from mobs/models/ as model paths are>\"} is the base mob in other colours, under its own name and custom model data (the next free one), for a mob type's \"animated\". It takes its base's model, clips, scale, drop and hitbox (it may set scale, drop or the rest itself, not model or clips). A swapped texture has the model's texture's size and layout; the build stops if not. On Java each costs a sprite as big as its base's; on Bedrock only its texture.",
   "mobs": [
@@ -476,13 +476,13 @@
       "custom_model_data": 100037,
       "name": "bat",
       "model": "../../assets/ms/models/mobs/bat/bat.bbmodel",
-      "scale": 0.93,
+      "scale": 0.55,
       "clips": {
         "walking": 1,
         "melee": 2,
         "defend": 3
       },
-      "drop": 0.13
+      "drop": -0.31
     },
     {
       "custom_model_data": 100038,
@@ -650,7 +650,11 @@
         "defend": 4,
         "magic": 5
       },
-      "drop": -0.045
+      "drop": -0.045,
+      "centre": [
+        0.3,
+        -1.8
+      ]
     },
     {
       "custom_model_data": 100049,
@@ -1716,8 +1720,7 @@
         "idle": 2,
         "melee": 3,
         "defend": 4
-      },
-      "drop": -0.03
+      }
     },
     {
       "custom_model_data": 100322,
@@ -1729,8 +1732,7 @@
         "idle": 2,
         "melee": 3,
         "defend": 4
-      },
-      "drop": -0.03
+      }
     },
     {
       "custom_model_data": 100323,
@@ -1742,8 +1744,7 @@
         "idle": 2,
         "melee": 3,
         "defend": 4
-      },
-      "drop": -0.03
+      }
     },
     {
       "custom_model_data": 100324,
@@ -1755,8 +1756,7 @@
         "idle": 2,
         "melee": 3,
         "defend": 4
-      },
-      "drop": -0.03
+      }
     },
     {
       "custom_model_data": 100325,
@@ -1768,8 +1768,7 @@
         "idle": 2,
         "melee": 3,
         "defend": 4
-      },
-      "drop": -0.03
+      }
     },
     {
       "custom_model_data": 100326,
@@ -1803,8 +1802,7 @@
         "idle": 2,
         "melee": 3,
         "defend": 4
-      },
-      "drop": -0.03
+      }
     },
     {
       "custom_model_data": 100329,
@@ -2037,7 +2035,7 @@
       "custom_model_data": 100348,
       "name": "shamus",
       "model": "../../assets/ms/models/mobs/dwarf/shamus.bbmodel",
-      "scale": 1,
+      "scale": 0.75,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2245,7 +2243,7 @@
       "custom_model_data": 100366,
       "name": "golrie",
       "model": "../../assets/ms/models/mobs/gnome/golrie.bbmodel",
-      "scale": 0.75,
+      "scale": 0.65,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2255,7 +2253,7 @@
       "custom_model_data": 100367,
       "name": "king_bolren",
       "model": "../../assets/ms/models/mobs/gnome/king_bolren.bbmodel",
-      "scale": 0.8,
+      "scale": 0.65,
       "clips": {
         "walking": 1,
         "idle": 2
@@ -2381,10 +2379,11 @@
       "custom_model_data": 100124,
       "name": "hunter_black_warlock",
       "model": "../../assets/ms/models/mobs/hunter/black_warlock.bbmodel",
-      "scale": 1,
+      "scale": 0.36,
       "clips": {
         "idle": 1
-      }
+      },
+      "drop": -0.5
     },
     {
       "custom_model_data": 100126,
@@ -2568,7 +2567,7 @@
       "custom_model_data": 100146,
       "name": "imp",
       "model": "../../assets/ms/models/mobs/imp/imp.bbmodel",
-      "scale": 0.64,
+      "scale": 0.69,
       "clips": {
         "walking": 1,
         "idle": 2,
@@ -2700,7 +2699,11 @@
         "defend": 4,
         "magic": 5
       },
-      "drop": 0.034
+      "drop": 0.034,
+      "centre": [
+        0.46,
+        -0.52
+      ]
     },
     {
       "custom_model_data": 100167,
@@ -3888,6 +3891,153 @@
         "idle": 2
       },
       "drop": -0.17
+    },
+    {
+      "custom_model_data": 100380,
+      "name": "catablepon",
+      "model": "../../assets/ms/models/mobs/catablepon/catablepon.bbmodel",
+      "scale": 1.49,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4,
+        "magic": 5
+      }
+    },
+    {
+      "custom_model_data": 100381,
+      "name": "cave_bug",
+      "model": "../../assets/ms/models/mobs/cave_bug/cave_bug.bbmodel",
+      "scale": 0.87,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.008
+    },
+    {
+      "custom_model_data": 100382,
+      "name": "flesh_crawler",
+      "model": "../../assets/ms/models/mobs/flesh_crawler/flesh_crawler.bbmodel",
+      "scale": 1.89,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.066
+    },
+    {
+      "custom_model_data": 100383,
+      "name": "frogeel",
+      "model": "../../assets/ms/models/mobs/tower_of_life/frogeel.bbmodel",
+      "scale": 1.45,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.063
+    },
+    {
+      "custom_model_data": 100384,
+      "name": "skeletal_wyvern_pet",
+      "model": "../../assets/ms/models/mobs/skeletal_wyvern_pet.bbmodel",
+      "scale": 1.07,
+      "clips": {
+        "walking": 1,
+        "idle": 2
+      },
+      "drop": -0.006
+    },
+    {
+      "custom_model_data": 100385,
+      "name": "skeletal_wyvern_glitched",
+      "model": "../../assets/ms/models/mobs/skeletal_wyvern_glitched.bbmodel",
+      "scale": 1.07,
+      "clips": {
+        "walking": 1,
+        "idle": 2
+      },
+      "drop": -0.006
+    },
+    {
+      "custom_model_data": 100386,
+      "name": "venenatis_pet",
+      "model": "../../assets/ms/models/mobs/venenatis/venenatis_pet.bbmodel",
+      "scale": 1.0,
+      "clips": {
+        "walking": 1,
+        "idle": 2
+      },
+      "drop": -0.085
+    },
+    {
+      "custom_model_data": 100387,
+      "name": "chasm_crawler",
+      "model": "../../assets/ms/models/mobs/chasm_crawler/chasm_crawler.bbmodel",
+      "scale": 1.84,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      }
+    },
+    {
+      "custom_model_data": 100388,
+      "name": "duck_female",
+      "model": "../../assets/ms/models/mobs/duck/duck_female.bbmodel",
+      "scale": 0.37,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.034
+    },
+    {
+      "custom_model_data": 100389,
+      "name": "duck_male",
+      "model": "../../assets/ms/models/mobs/duck/duck_male.bbmodel",
+      "scale": 0.37,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.044
+    },
+    {
+      "custom_model_data": 100390,
+      "name": "duckling",
+      "model": "../../assets/ms/models/mobs/duck/duckling.bbmodel",
+      "scale": 0.16,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.112
+    },
+    {
+      "custom_model_data": 100391,
+      "name": "ducklings",
+      "model": "../../assets/ms/models/mobs/duck/ducklings.bbmodel",
+      "scale": 0.35,
+      "clips": {
+        "walking": 1,
+        "idle": 2
+      },
+      "drop": -0.083
     }
   ],
   "_model_locations": "Mob sources are in assets/ms/models/mobs; model paths resolve relative to mobs/models. Skillcape props remain in mobs/models."
