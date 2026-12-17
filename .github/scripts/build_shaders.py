@@ -733,12 +733,12 @@ COUNT_VERTEX_END = """
     }
 """
 COUNT_FRAGMENT = """
-// MineScape stack counts: the slot font's glyphs (0-9, K, M, the point, B), 5x7 pixels as two ints of rows
+// MineScape stack counts: the slot font's glyphs (0-9, K, M, the point, B, the slash), 5x7 pixels as two ints of rows
 // 0-3 and 4-6, five bits a row with the left pixel lowest; their advances; and their blank columns on
 // the left (the 1's).
-const ivec2 MS_GLYPHS[14] = ivec2[](%(glyphs)s);
-const int MS_ADVANCE[14] = int[](%(advances)s);
-const int MS_BLANK[14] = int[](%(blanks)s);
+const ivec2 MS_GLYPHS[15] = ivec2[](%(glyphs)s);
+const int MS_ADVANCE[15] = int[](%(advances)s);
+const int MS_BLANK[15] = int[](%(blanks)s);
 // OSRS's count colours: yellow, white from 100K, green from 10M.
 const vec3 MS_COUNT_COLOURS[3] = vec3[](vec3(1.0, 1.0, 0.0), vec3(1.0), vec3(0.0, 1.0, 128.0 / 255.0));
 // A glyph pixel's size in screen pixels: two thirds of a GUI pixel, whole, and at least one.
@@ -767,7 +767,9 @@ int msGlyphPixel(int glyph, int x, int y) {
 // selected << 12 | value. A kind of 1-200 is a level, along the bottom left in green, or red if alt says so,
 // with an amount (a count's code, 4095 none) along the bottom right in white; 0 is the amount alone. From 201
 // the value is the one text there is: 201 a number on the left in yellow, 202 the same in gold, 203 a count's
-// code on the left (a cost) in green or red, 204 a count's code on the right in green or red. Each as the
+// code on the left (a cost) in green or red, 204 a count's code on the right in green or red; 205-212 a fraction
+// on the right, top << 7 | bottom (each to 127) with its top two bits the kind past 205 (white, red if alt says
+// so) or past 209 (green), the rest the value: the plugin's ItemCount.slotTextFraction. Each as the
 // slot_box font draws it in the title, each glyph on a see-through dark box, in half GUI pixels (the font's
 // texels).
 const vec3 MS_SLOT_GREEN = vec3(85.0 / 255.0, 1.0, 85.0 / 255.0);
@@ -878,6 +880,17 @@ vec4 msSlotText(vec2 slot, bool framed) {
         } else if (kind == 204) {
             rightCount = msCodeGlyphs(value, right);
             rightColour = leftColour;
+        } else if (kind >= 205 && kind <= 212) {
+            int fraction = ((kind - 205) & 3) << 12 | value;
+            int top = fraction >> 7;
+            int bottom = fraction & 127;
+            // four digits at most, as the plugin sends them, so the slash makes five of the six glyphs
+            if ((top >= 100 ? 3 : top >= 10 ? 2 : 1) + (bottom >= 100 ? 3 : bottom >= 10 ? 2 : 1) <= 4) {
+                rightCount = msDigits(top, right, 0);
+                right[rightCount++] = 14;
+                rightCount = msDigits(bottom, right, rightCount);
+                rightColour = kind >= 209 ? MS_SLOT_GREEN : alt ? MS_SLOT_RED : vec3(1.0);
+            }
         }
         // the right text first, drawn over the left as the title draws it after
         if (rightCount > 0) {

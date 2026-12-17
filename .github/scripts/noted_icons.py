@@ -20,8 +20,10 @@ keys keep their numbers and existing icons are never redrawn.
 The item's art is what its inventory shows: its model by its material and custom model data (leather
 horse armour, or the legacy materials some items are still on), or for leather armour its icon in its
 colour (armour/<piece>.json, as count_icons.py bakes it). A flat model (item/generated, item/handheld)
-gives its layers; a model of elements has no sprite, and such items, and items with no model at all,
-are listed and left on the plain note.
+gives its layers; a model of elements gives its inventory view, drawn here as the game draws it (its
+elements turned by its gui display, its faces shaded by side: build_bedrock.py's render_icon, at its
+full 64 pixels, taken down to the paper's 20 in one step). Items with no model, or a 3D model with a
+texture the pack hasn't got, are listed and left on the plain note.
 
 Which items the plugin notes is read from its source (a checkout of the plugin given as --plugin):
 the fields of Items.java and MembersItems.java, their classes' parents across the plugin's source,
@@ -48,6 +50,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import armour_looks  # noqa: E402
+import build_bedrock  # noqa: E402
 import count_icons  # noqa: E402
 
 ROOT = count_icons.ROOT
@@ -181,6 +184,39 @@ def compose(layers, tint=None):
     return out, None
 
 
+def gui_view(ref):
+    """(the 3D model's inventory view, RENDER x RENDER, None) or (None, why not). Its textures must all be
+    the pack's own: build_bedrock would fetch the client jar for one it hasn't got."""
+    import io
+    model = build_bedrock.load_model(ref)
+    if model is None or model.kind != "3d":
+        return None, "no 3D model %s" % ref
+    for element in model.elements:
+        for face in (element.get("faces") or {}).values():
+            texture_ref = model.face_texture(face) if isinstance(face, dict) else None
+            if texture_ref and not os.path.exists(count_icons.texture_path(texture_ref)):
+                return None, "3D model %s: no texture %s" % (ref, texture_ref)
+    if "gui" not in model.display and model.root and model.root.startswith("block/"):
+        model.display["gui"] = count_icons.BLOCK_DISPLAY["gui"]
+    kind, _, job = build_bedrock.icon_task(model)
+    if kind != "3d":
+        return None, "3D model %s draws nothing" % ref
+    view = Image.open(io.BytesIO(build_bedrock.render_icon(job, build_bedrock.RENDER))).convert("RGBA")
+    if not np.array(view)[..., 3].any():
+        return None, "3D model %s draws nothing in the inventory" % ref
+    return view, None
+
+
+def art(ref, tint=None):
+    """The inventory art of a model: its layers, or its 3D view."""
+    layers, why = flat_layers(ref)
+    if layers:
+        return compose(layers, tint)
+    if why.startswith("3D model"):
+        return gui_view(ref)
+    return None, why
+
+
 def sprite(material, cmd):
     """(the item's inventory sprite, None) or (None, why there is none)."""
     if material is None:
@@ -190,13 +226,11 @@ def sprite(material, cmd):
         item = armour_looks.items(piece).get(cmd - armour_looks.CUSTOM_MODEL_DATA)
         if item is None:
             return None, "no armour/%s.json item %d" % (piece, cmd)
-        layers, why = flat_layers(count_icons.full(item["icon"]))
-        return compose(layers, item["icon_colour"]) if layers else (None, why)
+        return art(count_icons.full(item["icon"]), item["icon_colour"])
     ref = exact_model(material, cmd)
     if ref is None:
         return None, "no %s model for %d" % (material.lower(), cmd)
-    layers, why = flat_layers(ref)
-    return compose(layers) if layers else (None, why)
+    return art(ref)
 
 
 # -- the icon -------------------------------------------------------------------------------------
@@ -239,11 +273,13 @@ def paper():
 
 def icon(note, item):
     """The item on the paper: scaled smoothly (colour weighted by its alpha, so no dark fringe), its
-    edge kept hard where it is mostly opaque, and a black outline around it as the icons drawn have."""
-    pixels = np.array(item.convert("RGBA").resize((SIZE, SIZE), Image.NEAREST)).astype(np.float64)
+    edge kept hard where it is mostly opaque, and a black outline around it as the icons drawn have.
+    A sprite bigger than the icon (a 3D model's view) is averaged straight down to the paper's size."""
+    big = item.width > SIZE
+    pixels = np.array(item.convert("RGBA") if big else item.convert("RGBA").resize((SIZE, SIZE), Image.NEAREST)).astype(np.float64)
     alpha = pixels[..., 3:] / 255
     weighted = np.concatenate([pixels[..., :3] * alpha, pixels[..., 3:]], -1)
-    scaled = np.stack([np.array(Image.fromarray(weighted[..., i].astype(np.float32)).resize((ITEM_SIZE, ITEM_SIZE), Image.BILINEAR))
+    scaled = np.stack([np.array(Image.fromarray(weighted[..., i].astype(np.float32)).resize((ITEM_SIZE, ITEM_SIZE), Image.BOX if big else Image.BILINEAR))
                        for i in range(4)], -1)
     shown = scaled[..., 3] >= OPAQUE
     colour = np.clip(scaled[..., :3] / np.maximum(scaled[..., 3:] / 255, 1e-6), 0, 255)
