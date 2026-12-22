@@ -82,8 +82,9 @@ CENTRED = 4
 #   layout   0, an item's; 1, a worn chestplate's, its count bits the number of the gloves worn with it
 #            (armour/gloves.json), so a frame and no count; 3 in a screen, a menu item's slot text
 #            (posed armour's layout, only ever worn): red << 21 | level << 13 | selected << 12 | amount,
-#            the level (1-255) drawn along the bottom left in green or red and the amount (a count's code)
-#            along the bottom right in white, both on the slot_box font's dark box, as the plugin's SlotText
+#            the level (1-200) drawn along the bottom left in green or red and the amount (a count's code)
+#            along the bottom right in white, or from 201 one text of another kind (a fraction from 205),
+#            both on the slot_box font's dark box, as the plugin's SlotText
 #            writes them in a window's title, for clients from 1.21.6 (build_shaders.py msSlotText); any
 #            other is not a count (leather's own colour, 0xA06540, an item never dyed, is one of them)
 #   tile     an armour piece's look when worn (512 a part), 0 for other items
@@ -674,11 +675,12 @@ def migrate(path):
 
 
 def glyphs():
-    """The slot font's digits, K, M, the point and B, as GLSL: each glyph's 5x7 pixels as two ints (rows
-    0-3 then 4-6, five bits a row, the left pixel lowest), its advance, and its blank columns on the left."""
+    """The slot font's digits, K, M, the point, B and the slash (a menu's fractions), as GLSL: each glyph's 5x7
+    pixels as two ints (rows 0-3 then 4-6, five bits a row, the left pixel lowest), its advance, and its blank
+    columns on the left. New glyphs go on the end: the shaders index them."""
     image = Image.open(FONT).convert("RGBA")
     rows, advances, blanks = [], [], []
-    for ch in "0123456789KM.B":
+    for ch in "0123456789KM.B/":
         i = ord(ch) - 32
         x0, y0 = (i % 16) * 16, (i // 16) * 16 + 6
         bits = [[1 if image.getpixel((x0 + x, y0 + y))[3] > 128 and sum(image.getpixel((x0 + x, y0 + y))[:3]) > 100 else 0

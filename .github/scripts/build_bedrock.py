@@ -548,9 +548,9 @@ def element_points(element):
     return out
 
 
-def render_icon(job):
+def render_icon(job, size=ICON):
     """A 3D model as the Java inventory draws it: job = {elements, textures {ref: (path, frames)},
-    tints {ref: rgb}, gui display, light}. Returns PNG bytes, ICON x ICON."""
+    tints {ref: rgb}, gui display, light}. Returns PNG bytes, size x size (ICON; RENDER is as drawn)."""
     images = {}
     for ref, (path, frames) in job["textures"].items():
         images[ref] = np.array(tinted(first_frame(path, frames), job["tints"].get(ref)), np.uint8)
@@ -622,7 +622,8 @@ def render_icon(job):
                 target[mask] = texel[mask]
                 region[mask] = z[mask]
     out = Image.fromarray(np.clip(np.round(colour), 0, 255).astype(np.uint8))
-    out = out.convert("RGBa").resize((ICON, ICON), Image.BOX).convert("RGBA")
+    if size != R:
+        out = out.convert("RGBa").resize((size, size), Image.BOX).convert("RGBA")
     return png_bytes(out)
 
 
