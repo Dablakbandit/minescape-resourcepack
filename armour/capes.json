@@ -1,141 +1,901 @@
 {
-    "_about": "Capes worn (the CAPE slot): each cape item by its own custom model data (1 to 4095, the twelve bits the plugin puts in the boots slot's dye as it goes out) and the look it wears, a model in armour/models/capes/: a \"cape\" folder whose \"shoulders\" group is fixed to the body and whose \"swing\" group turns back about its pivot, the hinge, as the legs swing. Traced from the right leg; drawn where the tracer runs. A cape not listed draws nothing worn.",
-    "items": [
-        {"custom_model_data": 603, "name": "black_cape", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/70_basic_black_details.png"}},
-        {"custom_model_data": 604, "name": "blue_cape", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/71_basic_blue_details.png"}},
-        {"custom_model_data": 605, "name": "green_cape", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/73_basic_green_details.png"}},
-        {"custom_model_data": 606, "name": "orange_cape", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/75_basic_orange_details.png"}},
-        {"custom_model_data": 607, "name": "pink_cape", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/76_basic_pink_details.png"}},
-        {"custom_model_data": 608, "name": "purple_cape", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/77_basic_purple_details.png"}},
-        {"custom_model_data": 609, "name": "red_cape", "look": "basic_cape"},
-        {"custom_model_data": 610, "name": "yellow_cape", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/131_basic_yellow_details.png"}},
-        {"custom_model_data": 611, "name": "team_1_cape", "look": "team_cape_box", "textures": {"team_cape_box_details.png": "team_cape_box/91_box_pink_details.png"}},
-        {"custom_model_data": 612, "name": "team_2_cape", "look": "team_cape_x", "textures": {"team_cape_x_details.png": "team_cape_x/102_x_pink_details.png"}},
-        {"custom_model_data": 613, "name": "team_3_cape", "look": "team_cape_cross", "textures": {"team_cape_cross_details.png": "team_cape_cross/113_cross_pink_details.png"}},
-        {"custom_model_data": 614, "name": "team_4_cape", "look": "team_cape_dashed", "textures": {"team_cape_dashed_details.png": "team_cape_dashed/124_dashed_pink_details.png"}},
-        {"custom_model_data": 615, "name": "team_5_cape", "look": "team_cape_horizontal", "textures": {"team_cape_horizontal_details.png": "team_cape_horizontal/126_horizontal_pink_details.png"}},
-        {"custom_model_data": 616, "name": "team_6_cape", "look": "team_cape_boxattop", "textures": {"team_cape_boxattop_details.png": "team_cape_boxattop/127_boxattop_pink_details.png"}},
-        {"custom_model_data": 617, "name": "team_7_cape", "look": "team_cape_scarab", "textures": {"team_cape_scarab_details.png": "team_cape_scarab/128_scarab_pink_details.png"}},
-        {"custom_model_data": 618, "name": "team_8_cape", "look": "team_cape_circle", "textures": {"team_cape_circle_details.png": "team_cape_circle/129_circle_pink_details.png"}},
-        {"custom_model_data": 619, "name": "team_9_cape", "look": "team_cape_outline", "textures": {"team_cape_outline_details.png": "team_cape_outline/130_outline_pink_details.png"}},
-        {"custom_model_data": 620, "name": "team_10_cape", "look": "team_cape_claw"},
-        {"custom_model_data": 621, "name": "team_11_cape", "look": "team_cape_box"},
-        {"custom_model_data": 622, "name": "team_12_cape", "look": "team_cape_x"},
-        {"custom_model_data": 623, "name": "team_13_cape", "look": "team_cape_cross"},
-        {"custom_model_data": 624, "name": "team_14_cape", "look": "team_cape_dashed"},
-        {"custom_model_data": 625, "name": "team_15_cape", "look": "team_cape_horizontal"},
-        {"custom_model_data": 626, "name": "team_16_cape", "look": "team_cape_boxattop"},
-        {"custom_model_data": 627, "name": "team_17_cape", "look": "team_cape_scarab"},
-        {"custom_model_data": 628, "name": "team_18_cape", "look": "team_cape_circle"},
-        {"custom_model_data": 629, "name": "team_19_cape", "look": "team_cape_outline"},
-        {"custom_model_data": 630, "name": "team_20_cape", "look": "team_cape_claw", "textures": {"team_cape_claw_details.png": "team_cape_claw/92_claw_yellow_details.png"}},
-        {"custom_model_data": 631, "name": "team_21_cape", "look": "team_cape_box", "textures": {"team_cape_box_details.png": "team_cape_box/93_box_blue_details.png"}},
-        {"custom_model_data": 632, "name": "team_22_cape", "look": "team_cape_x", "textures": {"team_cape_x_details.png": "team_cape_x/94_x_blue_details.png"}},
-        {"custom_model_data": 633, "name": "team_23_cape", "look": "team_cape_cross", "textures": {"team_cape_cross_details.png": "team_cape_cross/95_cross_blue_details.png"}},
-        {"custom_model_data": 634, "name": "team_24_cape", "look": "team_cape_dashed", "textures": {"team_cape_dashed_details.png": "team_cape_dashed/96_dashed_blue_details.png"}},
-        {"custom_model_data": 635, "name": "team_25_cape", "look": "team_cape_horizontal", "textures": {"team_cape_horizontal_details.png": "team_cape_horizontal/97_horizontal_blue_details.png"}},
-        {"custom_model_data": 636, "name": "team_26_cape", "look": "team_cape_boxattop", "textures": {"team_cape_boxattop_details.png": "team_cape_boxattop/98_boxattop_blue_details.png"}},
-        {"custom_model_data": 637, "name": "team_27_cape", "look": "team_cape_scarab", "textures": {"team_cape_scarab_details.png": "team_cape_scarab/99_scarab_blue_details.png"}},
-        {"custom_model_data": 638, "name": "team_28_cape", "look": "team_cape_circle", "textures": {"team_cape_circle_details.png": "team_cape_circle/100_circle_blue_details.png"}},
-        {"custom_model_data": 639, "name": "team_29_cape", "look": "team_cape_outline", "textures": {"team_cape_outline_details.png": "team_cape_outline/101_outline_blue_details.png"}},
-        {"custom_model_data": 640, "name": "team_30_cape", "look": "team_cape_claw", "textures": {"team_cape_claw_details.png": "team_cape_claw/103_claw_blue_details.png"}},
-        {"custom_model_data": 641, "name": "team_31_cape", "look": "team_cape_box", "textures": {"team_cape_box_details.png": "team_cape_box/104_box_green_details.png"}},
-        {"custom_model_data": 642, "name": "team_32_cape", "look": "team_cape_x", "textures": {"team_cape_x_details.png": "team_cape_x/105_x_green_details.png"}},
-        {"custom_model_data": 643, "name": "team_33_cape", "look": "team_cape_cross", "textures": {"team_cape_cross_details.png": "team_cape_cross/106_cross_green_details.png"}},
-        {"custom_model_data": 644, "name": "team_34_cape", "look": "team_cape_dashed", "textures": {"team_cape_dashed_details.png": "team_cape_dashed/107_dashed_green_details.png"}},
-        {"custom_model_data": 645, "name": "team_35_cape", "look": "team_cape_horizontal", "textures": {"team_cape_horizontal_details.png": "team_cape_horizontal/108_horizontal_green_details.png"}},
-        {"custom_model_data": 646, "name": "team_36_cape", "look": "team_cape_boxattop", "textures": {"team_cape_boxattop_details.png": "team_cape_boxattop/109_boxattop_green_details.png"}},
-        {"custom_model_data": 647, "name": "team_37_cape", "look": "team_cape_scarab", "textures": {"team_cape_scarab_details.png": "team_cape_scarab/110_scarab_green_details.png"}},
-        {"custom_model_data": 648, "name": "team_38_cape", "look": "team_cape_circle", "textures": {"team_cape_circle_details.png": "team_cape_circle/111_circle_green_details.png"}},
-        {"custom_model_data": 649, "name": "team_39_cape", "look": "team_cape_outline", "textures": {"team_cape_outline_details.png": "team_cape_outline/112_outline_green_details.png"}},
-        {"custom_model_data": 650, "name": "team_40_cape", "look": "team_cape_claw", "textures": {"team_cape_claw_details.png": "team_cape_claw/114_claw_green_details.png"}},
-        {"custom_model_data": 651, "name": "team_41_cape", "look": "team_cape_box", "textures": {"team_cape_box_details.png": "team_cape_box/115_box_red_details.png"}},
-        {"custom_model_data": 652, "name": "team_42_cape", "look": "team_cape_x", "textures": {"team_cape_x_details.png": "team_cape_x/116_x_red_details.png"}},
-        {"custom_model_data": 653, "name": "team_43_cape", "look": "team_cape_cross", "textures": {"team_cape_cross_details.png": "team_cape_cross/117_cross_red_details.png"}},
-        {"custom_model_data": 654, "name": "team_44_cape", "look": "team_cape_dashed", "textures": {"team_cape_dashed_details.png": "team_cape_dashed/118_dashed_red_details.png"}},
-        {"custom_model_data": 655, "name": "team_45_cape", "look": "team_cape_horizontal", "textures": {"team_cape_horizontal_details.png": "team_cape_horizontal/119_horizontal_red_details.png"}},
-        {"custom_model_data": 656, "name": "team_46_cape", "look": "team_cape_boxattop", "textures": {"team_cape_boxattop_details.png": "team_cape_boxattop/120_boxattop_red_details.png"}},
-        {"custom_model_data": 657, "name": "team_47_cape", "look": "team_cape_scarab", "textures": {"team_cape_scarab_details.png": "team_cape_scarab/121_scarab_red_details.png"}},
-        {"custom_model_data": 658, "name": "team_48_cape", "look": "team_cape_circle", "textures": {"team_cape_circle_details.png": "team_cape_circle/122_circle_red_details.png"}},
-        {"custom_model_data": 659, "name": "team_49_cape", "look": "team_cape_outline", "textures": {"team_cape_outline_details.png": "team_cape_outline/123_outline_red_details.png"}},
-        {"custom_model_data": 660, "name": "team_50_cape", "look": "team_cape_claw", "textures": {"team_cape_claw_details.png": "team_cape_claw/125_claw_red_details.png"}},
-        {"custom_model_data": 661, "name": "attack", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/11_attack_details.png"}},
-        {"custom_model_data": 663, "name": "attack_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/12_attack_trimmed_details.png"}},
-        {"custom_model_data": 664, "name": "strength", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/50_strength_details.png"}},
-        {"custom_model_data": 666, "name": "strength_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/51_strength_trimmed_details.png"}},
-        {"custom_model_data": 667, "name": "defence", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/19_defence_details.png"}},
-        {"custom_model_data": 669, "name": "defence_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/20_defence_trimmed_details.png"}},
-        {"custom_model_data": 670, "name": "ranging", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/42_ranging_details.png"}},
-        {"custom_model_data": 672, "name": "ranging_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/43_ranging_trimmed_details.png"}},
-        {"custom_model_data": 673, "name": "prayer", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/40_prayer_details.png"}},
-        {"custom_model_data": 675, "name": "prayer_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/41_prayer_trimmed_details.png"}},
-        {"custom_model_data": 676, "name": "magic", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/35_magic_details.png"}},
-        {"custom_model_data": 678, "name": "magic_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/36_magic_trimmed_details.png"}},
-        {"custom_model_data": 679, "name": "runecrafting", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/44_runecrafting_details.png"}},
-        {"custom_model_data": 681, "name": "runecrafting_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/45_runecrafting_trimmed_details.png"}},
-        {"custom_model_data": 682, "name": "construction", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/13_construction_details.png"}},
-        {"custom_model_data": 684, "name": "construction_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/14_construction_trimmed_details.png"}},
-        {"custom_model_data": 685, "name": "hitpoints", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/31_hitpoints_details.png"}},
-        {"custom_model_data": 687, "name": "hitpoints_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/32_hitpoints_trimmed_details.png"}},
-        {"custom_model_data": 688, "name": "agility", "look": "skill_cape"},
-        {"custom_model_data": 690, "name": "agility_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/10_agility_trimmed_details.png"}},
-        {"custom_model_data": 691, "name": "herblore", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/29_herblore_details.png"}},
-        {"custom_model_data": 693, "name": "herblore_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/30_herblore_trimmed_details.png"}},
-        {"custom_model_data": 694, "name": "thieving", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/52_thieving_details.png"}},
-        {"custom_model_data": 696, "name": "thieving_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/53_thieving_trimmed_details.png"}},
-        {"custom_model_data": 697, "name": "crafting", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/17_crafting_details.png"}},
-        {"custom_model_data": 699, "name": "crafting_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/18_crafting_trimmed_details.png"}},
-        {"custom_model_data": 700, "name": "fletching", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/27_fletching_details.png"}},
-        {"custom_model_data": 702, "name": "fletching_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/28_fletching_trimmed_details.png"}},
-        {"custom_model_data": 703, "name": "slayer", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/46_slayer_details.png"}},
-        {"custom_model_data": 705, "name": "slayer_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/47_slayer_trimmed_details.png"}},
-        {"custom_model_data": 706, "name": "hunter", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/33_hunter_details.png"}},
-        {"custom_model_data": 708, "name": "hunter_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/34_hunter_trimmed_details.png"}},
-        {"custom_model_data": 709, "name": "mining", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/38_mining_details.png"}},
-        {"custom_model_data": 711, "name": "mining_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/39_mining_trimmed_details.png"}},
-        {"custom_model_data": 712, "name": "smithing", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/48_smithing_details.png"}},
-        {"custom_model_data": 714, "name": "smithing_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/49_smithing_trimmed_details.png"}},
-        {"custom_model_data": 715, "name": "fishing", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/25_fishing_details.png"}},
-        {"custom_model_data": 717, "name": "fishing_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/26_fishing_trimmed_details.png"}},
-        {"custom_model_data": 718, "name": "cooking", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/15_cooking_details.png"}},
-        {"custom_model_data": 720, "name": "cooking_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/16_cooking_trimmed_details.png"}},
-        {"custom_model_data": 721, "name": "firemaking", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/23_firemaking_details.png"}},
-        {"custom_model_data": 723, "name": "firemaking_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/24_firemaking_trimmed_details.png"}},
-        {"custom_model_data": 724, "name": "woodcutting", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/54_woodcutting_details.png"}},
-        {"custom_model_data": 726, "name": "woodcutting_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/55_woodcutting_trimmed_details.png"}},
-        {"custom_model_data": 727, "name": "farming", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/21_farming_details.png"}},
-        {"custom_model_data": 729, "name": "farming_trimmed", "look": "skill_cape", "textures": {"skill_cape_details.png": "skill_cape/22_farming_trimmed_details.png"}},
-        {"custom_model_data": 730, "name": "teamcape", "look": "56_teamcape"},
-        {"custom_model_data": 781, "name": "squires_backpack", "look": "136_squire_backpack"},
-        {"custom_model_data": 795, "name": "clue_hunter_cloak", "look": "2_clue_hunter_cloak"},
-        {"custom_model_data": 798, "name": "jester_cape", "look": "jester_cape"},
-        {"custom_model_data": 799, "name": "jester_cape_black", "look": "jester_cape", "textures": {"jester_cape_details.png": "jester_cape/5_jester_cape_black_details.png"}},
-        {"custom_model_data": 800, "name": "jester_cape_orange", "look": "jester_cape", "textures": {"jester_cape_details.png": "jester_cape/6_jester_cape_orange_details.png"}},
-        {"custom_model_data": 801, "name": "thieving_bag", "look": "57_thieving_bag"},
-        {"custom_model_data": 1043, "name": "quest_cape", "look": "8_quest_cape"},
-        {"custom_model_data": 1044, "name": "achievement_cape", "look": "1_achievement_cape"},
-        {"custom_model_data": 1473, "name": "avas_accumulator", "look": "65_avas_accumulator"},
-        {"custom_model_data": 1474, "name": "avas_attractor", "look": "66_avas_attractor"},
-        {"custom_model_data": 1966, "name": "ham_cloak", "look": "74_ham_cloak"},
-        {"custom_model_data": 2414, "name": "modeler_cape", "look": "135_modeler_cape"},
-        {"custom_model_data": 2415, "name": "team_cape_i", "look": "132_teamcape_i"},
-        {"custom_model_data": 2416, "name": "team_cape_x", "look": "133_teamcape_x"},
-        {"custom_model_data": 2417, "name": "cape_of_skulls", "look": "134_cape_of_skulls"},
-        {"custom_model_data": 2874, "name": "firecape", "look": "3_firecape"},
-        {"custom_model_data": 2954, "name": "wings", "look": "wings"},
-        {"custom_model_data": 2955, "name": "orange_wings", "look": "wings", "textures": {"wings_details.png": "wings/61_orange_wings_details.png"}},
-        {"custom_model_data": 2956, "name": "pink_wings", "look": "wings", "textures": {"wings_details.png": "wings/62_pink_wings_details.png"}},
-        {"custom_model_data": 2957, "name": "red_wings", "look": "wings", "textures": {"wings_details.png": "wings/63_red_wings_details.png"}},
-        {"custom_model_data": 2958, "name": "black_wings", "look": "wings", "textures": {"wings_details.png": "wings/58_black_wings_details.png"}},
-        {"custom_model_data": 2959, "name": "blue_wings", "look": "wings", "textures": {"wings_details.png": "wings/59_blue_wings_details.png"}},
-        {"custom_model_data": 2960, "name": "green_wings", "look": "wings", "textures": {"wings_details.png": "wings/60_green_wings_details.png"}},
-        {"custom_model_data": 3334, "name": "castlewars_cloak_saradomin", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/67_castlewars_cloak_saradomin_details.png"}},
-        {"custom_model_data": 3335, "name": "castlewars_cloak_zamorak", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/68_castlewars_cloak_zamorak_details.png"}},
-        {"custom_model_data": 3367, "name": "decorative_armour_quiver", "look": "69_decorative_quiver"},
-        {"custom_model_data": 3813, "name": "graceful_cape", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/72_graceful_cape_details.png"}},
-        {"custom_model_data": 3816, "name": "spotted_cape", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/79_spotted_cape_details.png"}},
-        {"custom_model_data": 3817, "name": "spottier_cape", "look": "basic_cape", "textures": {"basic_cape_details.png": "basic_cape/80_spottier_cape_details.png"}},
-        {"custom_model_data": 3977, "name": "max_cape", "look": "37_max_cape"},
-        {"custom_model_data": 3979, "name": "macs_cape_pack", "look": "7_macs_cape_pack"}
-    ]
+  "_about": "Capes worn (the CAPE slot): each cape item by its own custom model data (1 to 4095, the twelve bits the plugin puts in the boots slot's dye as it goes out) and the look it wears, a model in armour/models/capes/: a \"cape\" folder whose \"shoulders\" group is fixed to the body and whose \"swing\" group turns back about its pivot, the hinge, as the legs swing. Traced from the right leg; drawn where the tracer runs. A cape not listed draws nothing worn.",
+  "items": [
+    {
+      "custom_model_data": 603,
+      "name": "black_cape",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/70_basic_black_details.png"
+      }
+    },
+    {
+      "custom_model_data": 604,
+      "name": "blue_cape",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/71_basic_blue_details.png"
+      }
+    },
+    {
+      "custom_model_data": 605,
+      "name": "green_cape",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/73_basic_green_details.png"
+      }
+    },
+    {
+      "custom_model_data": 606,
+      "name": "orange_cape",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/75_basic_orange_details.png"
+      }
+    },
+    {
+      "custom_model_data": 607,
+      "name": "pink_cape",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/76_basic_pink_details.png"
+      }
+    },
+    {
+      "custom_model_data": 608,
+      "name": "purple_cape",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/77_basic_purple_details.png"
+      }
+    },
+    {
+      "custom_model_data": 609,
+      "name": "red_cape",
+      "look": "basic_cape"
+    },
+    {
+      "custom_model_data": 610,
+      "name": "yellow_cape",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/131_basic_yellow_details.png"
+      }
+    },
+    {
+      "custom_model_data": 611,
+      "name": "team_1_cape",
+      "look": "team_cape_box",
+      "textures": {
+        "team_cape_box_details.png": "team_cape_box/91_box_pink_details.png"
+      }
+    },
+    {
+      "custom_model_data": 612,
+      "name": "team_2_cape",
+      "look": "team_cape_x",
+      "textures": {
+        "team_cape_x_details.png": "team_cape_x/102_x_pink_details.png"
+      }
+    },
+    {
+      "custom_model_data": 613,
+      "name": "team_3_cape",
+      "look": "team_cape_cross",
+      "textures": {
+        "team_cape_cross_details.png": "team_cape_cross/113_cross_pink_details.png"
+      }
+    },
+    {
+      "custom_model_data": 614,
+      "name": "team_4_cape",
+      "look": "team_cape_dashed",
+      "textures": {
+        "team_cape_dashed_details.png": "team_cape_dashed/124_dashed_pink_details.png"
+      }
+    },
+    {
+      "custom_model_data": 615,
+      "name": "team_5_cape",
+      "look": "team_cape_horizontal",
+      "textures": {
+        "team_cape_horizontal_details.png": "team_cape_horizontal/126_horizontal_pink_details.png"
+      }
+    },
+    {
+      "custom_model_data": 616,
+      "name": "team_6_cape",
+      "look": "team_cape_boxattop",
+      "textures": {
+        "team_cape_boxattop_details.png": "team_cape_boxattop/127_boxattop_pink_details.png"
+      }
+    },
+    {
+      "custom_model_data": 617,
+      "name": "team_7_cape",
+      "look": "team_cape_scarab",
+      "textures": {
+        "team_cape_scarab_details.png": "team_cape_scarab/128_scarab_pink_details.png"
+      }
+    },
+    {
+      "custom_model_data": 618,
+      "name": "team_8_cape",
+      "look": "team_cape_circle",
+      "textures": {
+        "team_cape_circle_details.png": "team_cape_circle/129_circle_pink_details.png"
+      }
+    },
+    {
+      "custom_model_data": 619,
+      "name": "team_9_cape",
+      "look": "team_cape_outline",
+      "textures": {
+        "team_cape_outline_details.png": "team_cape_outline/130_outline_pink_details.png"
+      }
+    },
+    {
+      "custom_model_data": 620,
+      "name": "team_10_cape",
+      "look": "team_cape_claw"
+    },
+    {
+      "custom_model_data": 621,
+      "name": "team_11_cape",
+      "look": "team_cape_box"
+    },
+    {
+      "custom_model_data": 622,
+      "name": "team_12_cape",
+      "look": "team_cape_x"
+    },
+    {
+      "custom_model_data": 623,
+      "name": "team_13_cape",
+      "look": "team_cape_cross"
+    },
+    {
+      "custom_model_data": 624,
+      "name": "team_14_cape",
+      "look": "team_cape_dashed"
+    },
+    {
+      "custom_model_data": 625,
+      "name": "team_15_cape",
+      "look": "team_cape_horizontal"
+    },
+    {
+      "custom_model_data": 626,
+      "name": "team_16_cape",
+      "look": "team_cape_boxattop"
+    },
+    {
+      "custom_model_data": 627,
+      "name": "team_17_cape",
+      "look": "team_cape_scarab"
+    },
+    {
+      "custom_model_data": 628,
+      "name": "team_18_cape",
+      "look": "team_cape_circle"
+    },
+    {
+      "custom_model_data": 629,
+      "name": "team_19_cape",
+      "look": "team_cape_outline"
+    },
+    {
+      "custom_model_data": 630,
+      "name": "team_20_cape",
+      "look": "team_cape_claw",
+      "textures": {
+        "team_cape_claw_details.png": "team_cape_claw/92_claw_yellow_details.png"
+      }
+    },
+    {
+      "custom_model_data": 631,
+      "name": "team_21_cape",
+      "look": "team_cape_box",
+      "textures": {
+        "team_cape_box_details.png": "team_cape_box/93_box_blue_details.png"
+      }
+    },
+    {
+      "custom_model_data": 632,
+      "name": "team_22_cape",
+      "look": "team_cape_x",
+      "textures": {
+        "team_cape_x_details.png": "team_cape_x/94_x_blue_details.png"
+      }
+    },
+    {
+      "custom_model_data": 633,
+      "name": "team_23_cape",
+      "look": "team_cape_cross",
+      "textures": {
+        "team_cape_cross_details.png": "team_cape_cross/95_cross_blue_details.png"
+      }
+    },
+    {
+      "custom_model_data": 634,
+      "name": "team_24_cape",
+      "look": "team_cape_dashed",
+      "textures": {
+        "team_cape_dashed_details.png": "team_cape_dashed/96_dashed_blue_details.png"
+      }
+    },
+    {
+      "custom_model_data": 635,
+      "name": "team_25_cape",
+      "look": "team_cape_horizontal",
+      "textures": {
+        "team_cape_horizontal_details.png": "team_cape_horizontal/97_horizontal_blue_details.png"
+      }
+    },
+    {
+      "custom_model_data": 636,
+      "name": "team_26_cape",
+      "look": "team_cape_boxattop",
+      "textures": {
+        "team_cape_boxattop_details.png": "team_cape_boxattop/98_boxattop_blue_details.png"
+      }
+    },
+    {
+      "custom_model_data": 637,
+      "name": "team_27_cape",
+      "look": "team_cape_scarab",
+      "textures": {
+        "team_cape_scarab_details.png": "team_cape_scarab/99_scarab_blue_details.png"
+      }
+    },
+    {
+      "custom_model_data": 638,
+      "name": "team_28_cape",
+      "look": "team_cape_circle",
+      "textures": {
+        "team_cape_circle_details.png": "team_cape_circle/100_circle_blue_details.png"
+      }
+    },
+    {
+      "custom_model_data": 639,
+      "name": "team_29_cape",
+      "look": "team_cape_outline",
+      "textures": {
+        "team_cape_outline_details.png": "team_cape_outline/101_outline_blue_details.png"
+      }
+    },
+    {
+      "custom_model_data": 640,
+      "name": "team_30_cape",
+      "look": "team_cape_claw",
+      "textures": {
+        "team_cape_claw_details.png": "team_cape_claw/103_claw_blue_details.png"
+      }
+    },
+    {
+      "custom_model_data": 641,
+      "name": "team_31_cape",
+      "look": "team_cape_box",
+      "textures": {
+        "team_cape_box_details.png": "team_cape_box/104_box_green_details.png"
+      }
+    },
+    {
+      "custom_model_data": 642,
+      "name": "team_32_cape",
+      "look": "team_cape_x",
+      "textures": {
+        "team_cape_x_details.png": "team_cape_x/105_x_green_details.png"
+      }
+    },
+    {
+      "custom_model_data": 643,
+      "name": "team_33_cape",
+      "look": "team_cape_cross",
+      "textures": {
+        "team_cape_cross_details.png": "team_cape_cross/106_cross_green_details.png"
+      }
+    },
+    {
+      "custom_model_data": 644,
+      "name": "team_34_cape",
+      "look": "team_cape_dashed",
+      "textures": {
+        "team_cape_dashed_details.png": "team_cape_dashed/107_dashed_green_details.png"
+      }
+    },
+    {
+      "custom_model_data": 645,
+      "name": "team_35_cape",
+      "look": "team_cape_horizontal",
+      "textures": {
+        "team_cape_horizontal_details.png": "team_cape_horizontal/108_horizontal_green_details.png"
+      }
+    },
+    {
+      "custom_model_data": 646,
+      "name": "team_36_cape",
+      "look": "team_cape_boxattop",
+      "textures": {
+        "team_cape_boxattop_details.png": "team_cape_boxattop/109_boxattop_green_details.png"
+      }
+    },
+    {
+      "custom_model_data": 647,
+      "name": "team_37_cape",
+      "look": "team_cape_scarab",
+      "textures": {
+        "team_cape_scarab_details.png": "team_cape_scarab/110_scarab_green_details.png"
+      }
+    },
+    {
+      "custom_model_data": 648,
+      "name": "team_38_cape",
+      "look": "team_cape_circle",
+      "textures": {
+        "team_cape_circle_details.png": "team_cape_circle/111_circle_green_details.png"
+      }
+    },
+    {
+      "custom_model_data": 649,
+      "name": "team_39_cape",
+      "look": "team_cape_outline",
+      "textures": {
+        "team_cape_outline_details.png": "team_cape_outline/112_outline_green_details.png"
+      }
+    },
+    {
+      "custom_model_data": 650,
+      "name": "team_40_cape",
+      "look": "team_cape_claw",
+      "textures": {
+        "team_cape_claw_details.png": "team_cape_claw/114_claw_green_details.png"
+      }
+    },
+    {
+      "custom_model_data": 651,
+      "name": "team_41_cape",
+      "look": "team_cape_box",
+      "textures": {
+        "team_cape_box_details.png": "team_cape_box/115_box_red_details.png"
+      }
+    },
+    {
+      "custom_model_data": 652,
+      "name": "team_42_cape",
+      "look": "team_cape_x",
+      "textures": {
+        "team_cape_x_details.png": "team_cape_x/116_x_red_details.png"
+      }
+    },
+    {
+      "custom_model_data": 653,
+      "name": "team_43_cape",
+      "look": "team_cape_cross",
+      "textures": {
+        "team_cape_cross_details.png": "team_cape_cross/117_cross_red_details.png"
+      }
+    },
+    {
+      "custom_model_data": 654,
+      "name": "team_44_cape",
+      "look": "team_cape_dashed",
+      "textures": {
+        "team_cape_dashed_details.png": "team_cape_dashed/118_dashed_red_details.png"
+      }
+    },
+    {
+      "custom_model_data": 655,
+      "name": "team_45_cape",
+      "look": "team_cape_horizontal",
+      "textures": {
+        "team_cape_horizontal_details.png": "team_cape_horizontal/119_horizontal_red_details.png"
+      }
+    },
+    {
+      "custom_model_data": 656,
+      "name": "team_46_cape",
+      "look": "team_cape_boxattop",
+      "textures": {
+        "team_cape_boxattop_details.png": "team_cape_boxattop/120_boxattop_red_details.png"
+      }
+    },
+    {
+      "custom_model_data": 657,
+      "name": "team_47_cape",
+      "look": "team_cape_scarab",
+      "textures": {
+        "team_cape_scarab_details.png": "team_cape_scarab/121_scarab_red_details.png"
+      }
+    },
+    {
+      "custom_model_data": 658,
+      "name": "team_48_cape",
+      "look": "team_cape_circle",
+      "textures": {
+        "team_cape_circle_details.png": "team_cape_circle/122_circle_red_details.png"
+      }
+    },
+    {
+      "custom_model_data": 659,
+      "name": "team_49_cape",
+      "look": "team_cape_outline",
+      "textures": {
+        "team_cape_outline_details.png": "team_cape_outline/123_outline_red_details.png"
+      }
+    },
+    {
+      "custom_model_data": 660,
+      "name": "team_50_cape",
+      "look": "team_cape_claw",
+      "textures": {
+        "team_cape_claw_details.png": "team_cape_claw/125_claw_red_details.png"
+      }
+    },
+    {
+      "custom_model_data": 661,
+      "name": "attack",
+      "look": "138_attack"
+    },
+    {
+      "custom_model_data": 663,
+      "name": "attack_trimmed",
+      "look": "137_attack_trimmed"
+    },
+    {
+      "custom_model_data": 664,
+      "name": "strength",
+      "look": "140_strength"
+    },
+    {
+      "custom_model_data": 666,
+      "name": "strength_trimmed",
+      "look": "141_strength_trimmed"
+    },
+    {
+      "custom_model_data": 667,
+      "name": "defence",
+      "look": "142_defence"
+    },
+    {
+      "custom_model_data": 669,
+      "name": "defence_trimmed",
+      "look": "143_defence_trimmed"
+    },
+    {
+      "custom_model_data": 670,
+      "name": "ranging",
+      "look": "144_ranging"
+    },
+    {
+      "custom_model_data": 672,
+      "name": "ranging_trimmed",
+      "look": "145_ranging_trimmed"
+    },
+    {
+      "custom_model_data": 673,
+      "name": "prayer",
+      "look": "146_prayer"
+    },
+    {
+      "custom_model_data": 675,
+      "name": "prayer_trimmed",
+      "look": "147_prayer_trimmed"
+    },
+    {
+      "custom_model_data": 676,
+      "name": "magic",
+      "look": "148_magic"
+    },
+    {
+      "custom_model_data": 678,
+      "name": "magic_trimmed",
+      "look": "149_magic_trimmed"
+    },
+    {
+      "custom_model_data": 679,
+      "name": "runecrafting",
+      "look": "150_runecrafting"
+    },
+    {
+      "custom_model_data": 681,
+      "name": "runecrafting_trimmed",
+      "look": "151_runecrafting_trimmed"
+    },
+    {
+      "custom_model_data": 682,
+      "name": "construction",
+      "look": "166_construction"
+    },
+    {
+      "custom_model_data": 684,
+      "name": "construction_trimmed",
+      "look": "167_construction_trimmed"
+    },
+    {
+      "custom_model_data": 685,
+      "name": "hitpoints",
+      "look": "152_hitpoints"
+    },
+    {
+      "custom_model_data": 687,
+      "name": "hitpoints_trimmed",
+      "look": "153_hitpoints_trimmed"
+    },
+    {
+      "custom_model_data": 688,
+      "name": "agility",
+      "look": "154_agility"
+    },
+    {
+      "custom_model_data": 690,
+      "name": "agility_trimmed",
+      "look": "155_agility_trimmed"
+    },
+    {
+      "custom_model_data": 691,
+      "name": "herblore",
+      "look": "156_herblore"
+    },
+    {
+      "custom_model_data": 693,
+      "name": "herblore_trimmed",
+      "look": "157_herblore_trimmed"
+    },
+    {
+      "custom_model_data": 694,
+      "name": "thieving",
+      "look": "158_thieving"
+    },
+    {
+      "custom_model_data": 696,
+      "name": "thieving_trimmed",
+      "look": "159_thieving_trimmed"
+    },
+    {
+      "custom_model_data": 697,
+      "name": "crafting",
+      "look": "160_crafting"
+    },
+    {
+      "custom_model_data": 699,
+      "name": "crafting_trimmed",
+      "look": "161_crafting_trimmed"
+    },
+    {
+      "custom_model_data": 700,
+      "name": "fletching",
+      "look": "162_fletching"
+    },
+    {
+      "custom_model_data": 702,
+      "name": "fletching_trimmed",
+      "look": "163_fletching_trimmed"
+    },
+    {
+      "custom_model_data": 703,
+      "name": "slayer",
+      "look": "164_slayer"
+    },
+    {
+      "custom_model_data": 705,
+      "name": "slayer_trimmed",
+      "look": "165_slayer_trimmed"
+    },
+    {
+      "custom_model_data": 706,
+      "name": "hunter",
+      "look": "182_hunter"
+    },
+    {
+      "custom_model_data": 708,
+      "name": "hunter_trimmed",
+      "look": "183_hunter_trimmed"
+    },
+    {
+      "custom_model_data": 709,
+      "name": "mining",
+      "look": "168_mining"
+    },
+    {
+      "custom_model_data": 711,
+      "name": "mining_trimmed",
+      "look": "169_mining_trimmed"
+    },
+    {
+      "custom_model_data": 712,
+      "name": "smithing",
+      "look": "170_smithing"
+    },
+    {
+      "custom_model_data": 714,
+      "name": "smithing_trimmed",
+      "look": "171_smithing_trimmed"
+    },
+    {
+      "custom_model_data": 715,
+      "name": "fishing",
+      "look": "172_fishing"
+    },
+    {
+      "custom_model_data": 717,
+      "name": "fishing_trimmed",
+      "look": "173_fishing_trimmed"
+    },
+    {
+      "custom_model_data": 718,
+      "name": "cooking",
+      "look": "174_cooking"
+    },
+    {
+      "custom_model_data": 720,
+      "name": "cooking_trimmed",
+      "look": "175_cooking_trimmed"
+    },
+    {
+      "custom_model_data": 721,
+      "name": "firemaking",
+      "look": "176_firemaking"
+    },
+    {
+      "custom_model_data": 723,
+      "name": "firemaking_trimmed",
+      "look": "177_firemaking_trimmed"
+    },
+    {
+      "custom_model_data": 724,
+      "name": "woodcutting",
+      "look": "178_woodcutting"
+    },
+    {
+      "custom_model_data": 726,
+      "name": "woodcutting_trimmed",
+      "look": "179_woodcutting_trimmed"
+    },
+    {
+      "custom_model_data": 727,
+      "name": "farming",
+      "look": "180_farming"
+    },
+    {
+      "custom_model_data": 729,
+      "name": "farming_trimmed",
+      "look": "181_farming_trimmed"
+    },
+    {
+      "custom_model_data": 730,
+      "name": "teamcape",
+      "look": "56_teamcape"
+    },
+    {
+      "custom_model_data": 781,
+      "name": "squires_backpack",
+      "look": "136_squire_backpack"
+    },
+    {
+      "custom_model_data": 795,
+      "name": "clue_hunter_cloak",
+      "look": "2_clue_hunter_cloak"
+    },
+    {
+      "custom_model_data": 798,
+      "name": "jester_cape",
+      "look": "jester_cape"
+    },
+    {
+      "custom_model_data": 799,
+      "name": "jester_cape_black",
+      "look": "jester_cape",
+      "textures": {
+        "jester_cape_details.png": "jester_cape/5_jester_cape_black_details.png"
+      }
+    },
+    {
+      "custom_model_data": 800,
+      "name": "jester_cape_orange",
+      "look": "jester_cape",
+      "textures": {
+        "jester_cape_details.png": "jester_cape/6_jester_cape_orange_details.png"
+      }
+    },
+    {
+      "custom_model_data": 801,
+      "name": "thieving_bag",
+      "look": "57_thieving_bag"
+    },
+    {
+      "custom_model_data": 1043,
+      "name": "quest_cape",
+      "look": "184_quest_cape"
+    },
+    {
+      "custom_model_data": 1044,
+      "name": "achievement_cape",
+      "look": "186_achievement_cape"
+    },
+    {
+      "custom_model_data": 1473,
+      "name": "avas_accumulator",
+      "look": "65_avas_accumulator"
+    },
+    {
+      "custom_model_data": 1474,
+      "name": "avas_attractor",
+      "look": "66_avas_attractor"
+    },
+    {
+      "custom_model_data": 1966,
+      "name": "ham_cloak",
+      "look": "74_ham_cloak"
+    },
+    {
+      "custom_model_data": 2414,
+      "name": "modeler_cape",
+      "look": "135_modeler_cape"
+    },
+    {
+      "custom_model_data": 2415,
+      "name": "team_cape_i",
+      "look": "132_teamcape_i"
+    },
+    {
+      "custom_model_data": 2416,
+      "name": "team_cape_x",
+      "look": "133_teamcape_x"
+    },
+    {
+      "custom_model_data": 2417,
+      "name": "cape_of_skulls",
+      "look": "134_cape_of_skulls"
+    },
+    {
+      "custom_model_data": 2874,
+      "name": "firecape",
+      "look": "3_firecape"
+    },
+    {
+      "custom_model_data": 2954,
+      "name": "wings",
+      "look": "wings"
+    },
+    {
+      "custom_model_data": 2955,
+      "name": "orange_wings",
+      "look": "wings",
+      "textures": {
+        "wings_details.png": "wings/61_orange_wings_details.png"
+      }
+    },
+    {
+      "custom_model_data": 2956,
+      "name": "pink_wings",
+      "look": "wings",
+      "textures": {
+        "wings_details.png": "wings/62_pink_wings_details.png"
+      }
+    },
+    {
+      "custom_model_data": 2957,
+      "name": "red_wings",
+      "look": "wings",
+      "textures": {
+        "wings_details.png": "wings/63_red_wings_details.png"
+      }
+    },
+    {
+      "custom_model_data": 2958,
+      "name": "black_wings",
+      "look": "wings",
+      "textures": {
+        "wings_details.png": "wings/58_black_wings_details.png"
+      }
+    },
+    {
+      "custom_model_data": 2959,
+      "name": "blue_wings",
+      "look": "wings",
+      "textures": {
+        "wings_details.png": "wings/59_blue_wings_details.png"
+      }
+    },
+    {
+      "custom_model_data": 2960,
+      "name": "green_wings",
+      "look": "wings",
+      "textures": {
+        "wings_details.png": "wings/60_green_wings_details.png"
+      }
+    },
+    {
+      "custom_model_data": 3334,
+      "name": "castlewars_cloak_saradomin",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/67_castlewars_cloak_saradomin_details.png"
+      }
+    },
+    {
+      "custom_model_data": 3335,
+      "name": "castlewars_cloak_zamorak",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/68_castlewars_cloak_zamorak_details.png"
+      }
+    },
+    {
+      "custom_model_data": 3367,
+      "name": "decorative_armour_quiver",
+      "look": "69_decorative_quiver"
+    },
+    {
+      "custom_model_data": 3813,
+      "name": "graceful_cape",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/72_graceful_cape_details.png"
+      }
+    },
+    {
+      "custom_model_data": 3816,
+      "name": "spotted_cape",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/79_spotted_cape_details.png"
+      }
+    },
+    {
+      "custom_model_data": 3817,
+      "name": "spottier_cape",
+      "look": "basic_cape",
+      "textures": {
+        "basic_cape_details.png": "basic_cape/80_spottier_cape_details.png"
+      }
+    },
+    {
+      "custom_model_data": 3977,
+      "name": "max_cape",
+      "look": "37_max_cape"
+    },
+    {
+      "custom_model_data": 3979,
+      "name": "macs_cape_pack",
+      "look": "7_macs_cape_pack"
+    },
+    {
+      "name": "quest_cape_trimmed",
+      "custom_model_data": 4870,
+      "worn": 4089,
+      "look": "185_quest_cape_trimmed"
+    },
+    {
+      "name": "achievement_cape_trimmed",
+      "custom_model_data": 4871,
+      "worn": 4090,
+      "look": "187_achievement_cape_trimmed"
+    },
+    {
+      "name": "sailing",
+      "custom_model_data": 4872,
+      "worn": 4091,
+      "look": "188_sailing"
+    },
+    {
+      "name": "sailing_trimmed",
+      "custom_model_data": 4873,
+      "worn": 4092,
+      "look": "189_sailing_trimmed"
+    },
+    {
+      "name": "music",
+      "custom_model_data": 4874,
+      "worn": 4093,
+      "look": "190_music"
+    },
+    {
+      "name": "music_trimmed",
+      "custom_model_data": 4875,
+      "worn": 4094,
+      "look": "191_music_trimmed"
+    }
+  ]
 }
