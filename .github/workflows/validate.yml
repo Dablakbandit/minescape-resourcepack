@@ -49,13 +49,13 @@ jobs:
       - name: Armour sheets
         id: armour
         continue-on-error: true
-        run: set -o pipefail; python .github/scripts/build_armour.py 2>&1 | tee "$LOGS/armour.log"
+        run: set -o pipefail; python .github/scripts/generated.py build armour 2>&1 | tee "$LOGS/armour.log"
 
       - name: Animated mobs
         id: mobs
         if: steps.armour.outcome == 'success'
         continue-on-error: true
-        run: set -o pipefail; python .github/scripts/build_mobs.py 2>&1 | tee "$LOGS/mobs.log"
+        run: set -o pipefail; python .github/scripts/generated.py build mobs 2>&1 | tee "$LOGS/mobs.log"
 
       - name: Posed NPCs' head items
         # as main.yml: before legacy_models.py, which takes their elements, and count_icons.py, which lists them

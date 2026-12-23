@@ -11,7 +11,9 @@ on:
         type: boolean
         default: false
 
-# Two packs built side by side, each from a fresh checkout: the full pack (dev, patreon, 20, 21) and the
+# First the armour sheets and the animated mobs, which take minutes to build and few pushes change: each is built
+# only when a file it reads has changed, once, and cached for the jobs after it (.github/actions/generated).
+# Then two packs built side by side, each from a fresh checkout: the full pack (dev, patreon, 20, 21) and the
 # low one (patreon_low, 20_low, 21_low: no noted icons). Each uploads its zips to a draft release of the
 # run's own, and the release job publishes that draft as the patreon release in place of the last one.
 env:
@@ -22,7 +24,27 @@ env:
   BEDROCK_FILES: minescape.mcpack minescape-music.mcpack geyser_mappings.json geyser_block_mappings.json bedrock_entities.json bedrock_icons.json
 
 jobs:
+  generated:
+    strategy:
+      # one failing still leaves the other's files cached for the next run
+      fail-fast: false
+      matrix:
+        what: [armour, mobs]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - uses: ./.github/actions/generated
+        with:
+          what: ${{ matrix.what }}
+
   pack:
+    needs: generated
     strategy:
       matrix:
         set: [full, low]
@@ -44,17 +66,19 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Build armour sheets
-        # The leather armour looks, the flat textures of the models in armour/models/, made into the sheets
-        # the armour shader reads.
-        run: |
-          pip install pillow numpy
-          python .github/scripts/build_armour.py
+      - name: Armour sheets
+        # build_armour.py: the leather armour looks, the flat textures of the models in armour/models/, made into
+        # the sheets the armour shader reads. From the cache, as the generated job left them.
+        uses: ./.github/actions/generated
+        with:
+          what: armour
 
-      - name: Build animated mobs
-        # mobs/animated.json's Blockbench models as item models whose texture carries their animations, which
-        # the mobs stitch plays; count_icons.py lists them on leather horse armour.
-        run: python .github/scripts/build_mobs.py
+      - name: Animated mobs
+        # build_mobs.py: mobs/animated.json's Blockbench models as item models whose texture carries their
+        # animations, which the mobs stitch plays; count_icons.py lists them on leather horse armour. Likewise.
+        uses: ./.github/actions/generated
+        with:
+          what: mobs
 
       - name: Posed NPCs' head items
         # Each head item's two copies for a posed NPC (posed_heads.py): its own, every face tinted, and a marker
@@ -207,6 +231,7 @@ jobs:
   # The Bedrock pack in a job of its own, from its own checkout: its build (build/bedrock, 45,000 files) is
   # never in the folder the Java zips are made from.
   bedrock:
+    needs: generated
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -216,12 +241,16 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Build armour sheets and animated mobs
-        # as the pack job does before it, so the Bedrock build sees the folder as it always has
-        run: |
-          pip install pillow numpy
-          python .github/scripts/build_armour.py
-          python .github/scripts/build_mobs.py
+      # as the pack job does before it, so the Bedrock build sees the folder as it always has
+      - name: Armour sheets
+        uses: ./.github/actions/generated
+        with:
+          what: armour
+
+      - name: Animated mobs
+        uses: ./.github/actions/generated
+        with:
+          what: mobs
 
       - name: Cache Bedrock icons
         # build_bedrock.py's rendered 3D item icons, by each model's and its textures' hash, and the Minecraft
@@ -306,7 +335,7 @@ jobs:
 
   # a failed build leaves no half-filled draft behind; the last patreon release stays as it was
   cleanup:
-    needs: [pack, bedrock]
+    needs: [generated, pack, bedrock]
     if: failure()
     runs-on: ubuntu-latest
     steps:
