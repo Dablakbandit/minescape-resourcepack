@@ -12,8 +12,9 @@ an item whose model has no fitting `ground` floats, sinks into the floor or stan
 
   - Flat icons share one, in assets/minecraft/models/item/generated.json (Minecraft's own model but for its `ground`).
   - A 3D model lies as its `head` display put it on the hidden armour stand piles were before, if that was on the
-    floor and in the middle; else a hat stands upright as on a head, a creature or box on its base, and anything else
-    lies as flat as its `head` display turned by quarters can.
+    floor and in the middle. If it was near enough but sunk into the floor, over it or off to a side it is rested in
+    the middle of it, a thin one standing on its edge laid on its flat side. Else a hat stands upright as on a head, a
+    creature or box on its base, and anything else lies as flat as its `head` display turned by quarters can.
 
 A `ground` of your own is kept as long as it fits: the model's lowest visible point REST above the floor and its
 middle within CENTRED of the block's. Run it after adding a 3D item, or after changing a model's shape. The numbers
@@ -47,6 +48,9 @@ STAND, STAND_PITCH = (0.5, -1.65, -0.3), 90
 GAP = 0.02                  # a model is rested this far above the floor
 REST = (-0.005, 0.05)       # and is fine this far
 CENTRED = 0.1
+# How the armour stand may have had it for that to be kept: its lowest point, and how far its middle was off.
+KEPT, KEPT_OFF = (-0.05, 0.1), 0.2
+THIN = 0.55                 # its thickness to its height and its length, for one standing on its edge
 MAX_TRANSLATION, MAX_SCALE = 80, 4      # Minecraft cuts a display's off there
 
 # Numbers of leather horse armour worn on the head are in run/helmet.txt; these are told by their model's name.
@@ -235,6 +239,40 @@ def misplaced(p, w, head):
     return w[q[:, 1] < 0].sum() / max(w.sum(), 1e-9) > .5 or off > .3 or size > 1.6 or size < .12 or lo[1] > .25
 
 
+def kept(p, head):
+    """Whether the armour stand had it on the floor in the middle, near enough."""
+    lo, hi, _ = box(p, on_stand(STAND, STAND_PITCH) @ display(head))
+    return KEPT[0] <= lo[1] <= KEPT[1] and max(abs(lo[0] + hi[0] - 1), abs(lo[2] + hi[2] - 1)) / 2 <= KEPT_OFF
+
+
+def level(p, m):
+    """The turn that lays a thin model that leans flat, by the way it is thinnest; none if that's no lower."""
+    lo, hi, q = box(p, m)
+    q = np.unique(q.round(5), axis=0)
+    n = np.linalg.eigh(np.cov(q.T))[1][:, 0]
+    n = n if n[1] > 0 else -n
+    turned = np.eye(4)
+    if n[1] > math.cos(math.radians(45)):
+        up = np.array([0, 1, 0])
+        k = np.outer(up, n) - np.outer(n, up)
+        turned[:3, :3] += k + k @ k / (1 + n[1])        # n to straight up, the short way
+    lo2, hi2, _ = box(p, turned @ m)
+    return turned if hi2[1] - lo2[1] < (hi[1] - lo[1]) * .75 else np.eye(4)
+
+
+def settled(p, head):
+    """The `ground` display that rests it on the floor in the middle as the armour stand had it, but on its flat side
+    where that stood it on its edge, and level where it leant."""
+    as_was = on_stand((0, 0, 0), STAND_PITCH)
+    lo, hi, _ = box(p, as_was @ display(head))
+    across, up, along = hi - lo
+    if min(across, along) < min(up, max(across, along)) * THIN:
+        as_was = (turn("z", 90) if across < along else turn("x", 90)) @ as_was
+    as_was = level(p, as_was @ display(head)) @ as_was
+    lo, hi, _ = box(p, as_was @ display(head))
+    return ground(head, matrix(t=(.5 - (lo[0] + hi[0]) / 2, GAP - lo[1], .5 - (lo[2] + hi[2]) / 2)) @ as_was)
+
+
 def rested(p, head, pitches):
     """The `ground` display that rests it on the floor in the middle, its head turned by the pitch that has it
     flattest."""
@@ -288,7 +326,10 @@ def plan():
         if not NOT_HAT.search(name) and (numbers & worn or HAT.search(name.rsplit("/", 1)[1] if "/" in name else name)):
             kind, d = "hat", rested(p, head, (0,))
         elif not misplaced(p, w, head):
-            kind, d = "as before", ground(head, on_stand(STAND, STAND_PITCH))
+            if kept(p, head):
+                kind, d = "as before", ground(head, on_stand(STAND, STAND_PITCH))
+            else:
+                kind, d = "settled", settled(p, head)
         elif UPRIGHT.search(name):
             kind, d = "upright", rested(p, head, (0,))
         else:
