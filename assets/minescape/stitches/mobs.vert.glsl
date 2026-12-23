@@ -26,7 +26,6 @@ const int KEY_TEXELS = 5;
 // a keyframe's rotation leaves out its largest component: the other three are within this of 0
 const float ROOT_HALF = 0.70710678;
 const int LOOP = 1;
-const int ONCE = 2;
 const int NO_CLIP = 31;
 // how far in from its face's edges a mob's uv sits, in texels, and how far off that a vertex may be (some versions
 // pull a model's uvs a little towards each face's middle)
@@ -145,24 +144,22 @@ void key(ivec2 origin, int size, int at, out vec4 q, out vec3 offset, out vec3 g
     grow = vec3((w1 >> 1) & 4095, w4 >> 12, w4 & 4095) / 1024.0;
 }
 
-// Whether a clip moves the model at this time: not the resting pose, nor a once-clip that has ended.
-bool posing(ivec2 origin, int size, int clips, int clip, float ticks) {
-    if (clip == 0 || clip == NO_CLIP) {
-        return false;
-    }
-    int frames = record(origin, size, clips + 2 * clip).b;
-    int end = record(origin, size, clips + 2 * clip + 1).r;
-    return frames > 0 && !(end == ONCE && ticks >= float(frames - 1));
+// Whether a clip poses the model: not the resting pose. A once-clip that has ended still does, standing in its last
+// frame until the next dye: the cubes as built, which it went back to, are no pose of the mob's (they lack its bones' own
+// turns), and showed for the few frames the clip after it took to fade in.
+bool posing(ivec2 origin, int size, int clips, int clip) {
+    return clip != 0 && clip != NO_CLIP && record(origin, size, clips + 2 * clip).b > 0;
 }
 
 // A bone's transform in a clip, ticks into it (a looping clip plays on the game's clock instead): rotation,
-// offset and scale along each of the bone's axes; the resting pose's where the clip is 0 or a once-clip has ended.
+// offset and scale along each of the bone's axes; the resting pose's where the clip is 0, its last frame's once any
+// other has ended.
 void pose(ivec2 origin, int size, int clips, int keys, int bones, int bone, int clip, float ticks, float now,
           out vec4 q, out vec3 offset, out vec3 grow) {
     q = vec4(0.0, 0.0, 0.0, 1.0);
     offset = vec3(0.0);
     grow = vec3(1.0);
-    if (!posing(origin, size, clips, clip, ticks)) {
+    if (!posing(origin, size, clips, clip)) {
         return;
     }
     ivec4 c0 = record(origin, size, clips + 2 * clip);
@@ -269,7 +266,7 @@ void stitch_vertex(inout StitchVertex v) {
     float since = mod(now - float(value & 255), 240.0);
     int blend = clip == NO_CLIP ? 0 : record(origin, size, clips + 2 * clip + 1).g;
     bool fading = before != NO_CLIP && float(blend) > since;
-    bool moving = fading || posing(origin, size, clips, clip, since);
+    bool moving = fading || posing(origin, size, clips, clip);
     int at = face * FACE_TEXELS;
     int k = cornerOf(origin, size, face, local);
     // the face draws its texels, not its id block (the quad's corners, shared above, are its uvs as Minecraft gave them)

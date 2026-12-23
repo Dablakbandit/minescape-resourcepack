@@ -33,7 +33,7 @@ where the model rests at each rect corner (min-min, max-min, max-max, min-max); 
 where the face's texels are at each of those corners (u, v in the sprite, in 16384ths of a texel). A keyframe: the bone's model-space transform there, a rotation (quaternion, its largest
 component left out: 2 bits say which, 11 each the other three), an offset (16 bits an axis) and a scale along each of the
 bone's own axes (12 bits each, in 1024ths, up to 4): posed = rotate(q, scale * rest) + offset (split()). A clip: its first frame, its frames, how it ends
-(0 hold the last frame, 1 loop, 2 back to rest) and how many ticks the clip before it fades into it over. A looping
+(0 hold the last frame, 1 loop, 2 once: drawn as 0, its last frame until the next clip) and how many ticks the clip before it fades into it over. A looping
 clip plays on the game's clock (its phase the game time mod its length), any other from the tick the dye says.
 
 Each animation is sampled once a game tick as Blockbench poses it: a bone turns about its pivot by its rest rotation
