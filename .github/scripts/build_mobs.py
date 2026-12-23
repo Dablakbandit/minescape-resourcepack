@@ -84,11 +84,14 @@ run/mobs.json, which the release publishes for the plugin: each mob's custom mod
 played) and its hitbox, in blocks about the stand's feet.
 """
 import base64
+import contextlib
 import io
 import json
 import math
 import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 
 import numpy as np
 from PIL import Image
@@ -1278,20 +1281,43 @@ def build(mob, write=True):
     return out
 
 
-def main():
+def start_worker():
+    """Readies one of main()'s processes."""
     global TILT_M
     TILT_M = euler_zyx(TILT)
+    if "GENERATED_READS" in os.environ:
+        # a build whose files are watched (generated.py), whichever process reads them
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import generated
+        generated.watch()
+
+
+def build_one(mob):
+    """(its name, what build gives or None, its ModelError's message or None, what it printed)"""
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        try:
+            built, error = build(mob), None
+        except ModelError as e:
+            built, error = None, str(e)
+    return mob["name"], built, error, said.getvalue()
+
+
+def main():
     published, failed = {}, []
     # the screen models' clock: two clear frames, a tick each (SCREEN_MODELS)
     os.makedirs(TEXTURES, exist_ok=True)
     Image.new("RGBA", (4, 8), (0, 0, 0, 0)).save(os.path.join(TEXTURES, SCREEN_CLOCK + ".png"))
     with open(os.path.join(TEXTURES, SCREEN_CLOCK + ".png.mcmeta"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"animation": {"frametime": 1}}, fh)
-    for mob in definitions():
-        try:
-            published[mob["name"]] = build(mob)
-        except ModelError as e:
-            failed.append(str(e))
+    # a mob a process, as many at once as there are cores (eight at most); what each prints comes in the mobs' own order
+    with ProcessPoolExecutor(min(8, os.cpu_count() or 1), mp_context=get_context("spawn"), initializer=start_worker) as pool:
+        for name, built, error, said in pool.map(build_one, definitions()):
+            print(said, end="")
+            if error is None:
+                published[name] = built
+            else:
+                failed.append(error)
     if failed:
         raise SystemExit("These models can't be built:\n  " + "\n  ".join("\n".join(failed).split("\n")))
     os.makedirs(os.path.dirname(PUBLISHED), exist_ok=True)
