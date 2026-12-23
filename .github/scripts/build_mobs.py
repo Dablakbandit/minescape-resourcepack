@@ -129,6 +129,8 @@ INSET = 0.125
 # a tilted model's faces (TILTED_OVERLAY) sit further in, which tells the stitch the face it has is tilted: a shader
 # pack's program on 26.3 still shares a quad's corners, and measures the turn from them, against the tilted rest
 TILTED_INSET = 0.3125
+# a uv this little short of a texel's edge (a rounded number) is on it, in texels
+UV_NOISE = 1e-3
 # the cube angles every Minecraft version takes (from 1.21.6 any angle, but not before)
 CUBE_ANGLES = (-45.0, -22.5, 0.0, 22.5, 45.0)
 MAX_FRAMES = 255
@@ -962,14 +964,17 @@ def build(mob, write=True):
     def face_uv(fd):
         """A face's texture and its uv rect in that texture's pixels."""
         src, per = texture_of(fd["texture"])
-        u0, v0, u1, v1 = (round(c * per) for c in fd["uv"])
-        # a face whose uv is a point, or under a texel of a small texture (a solid colour), draws the texel
-        # there, as Blockbench does: at least one texel each way, inside the texture
+        uv = [c * per for c in fd["uv"]]
+        u0, v0, u1, v1 = (round(c) for c in uv)
+        # a face whose uv is a point, or under a texel of a small texture (a solid colour), draws the texel its uv is
+        # in, as Blockbench does: at least one texel each way, inside the texture. The texel is the one its middle falls
+        # in, not the nearest edge's: a uv from 67.61 to 67.9 is in texel 67, and read as 68 (clear) it left the
+        # abyssal guardian without its shins
         if u0 == u1:
-            u0 = min(u0, src.width - 1)
+            u0 = max(0, min(math.floor((uv[0] + uv[2]) / 2 + UV_NOISE), src.width - 1))
             u1 = u0 + 1
         if v0 == v1:
-            v0 = min(v0, src.height - 1)
+            v0 = max(0, min(math.floor((uv[1] + uv[3]) / 2 + UV_NOISE), src.height - 1))
             v1 = v0 + 1
         return src, (u0, v0, u1, v1)
 
