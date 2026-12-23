@@ -126,8 +126,11 @@ CONTEXTS = ("thirdperson_righthand", "thirdperson_lefthand", "firstperson_righth
 
 # Display transforms of Minecraft's own flat item models, which a flat copy keeps: a model with
 # item/generated at its root is baked from its layers, never from elements, so it can't be the parent.
+# How they lie where they are dropped is the pack's own (ground_displays.py).
+with open(os.path.join(MODELS, "generated.json"), encoding="utf-8") as _file:
+    GROUND = json.load(_file)["display"]["ground"]
 GENERATED = {
-    "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5]},
+    "ground": GROUND,
     "head": {"rotation": [0, 180, 0], "translation": [0, 13, 7], "scale": [1, 1, 1]},
     "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 3, 1], "scale": [0.55, 0.55, 0.55]},
     "firstperson_righthand": {"rotation": [0, -90, 25], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68]},
