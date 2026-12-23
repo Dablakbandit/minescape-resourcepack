@@ -49,7 +49,7 @@ GAP = 0.02                  # a model is rested this far above the floor
 REST = (-0.005, 0.05)       # and is fine this far
 CENTRED = 0.1
 # How the armour stand may have had it for that to be kept: its lowest point, and how far its middle was off.
-KEPT, KEPT_OFF = (-0.05, 0.1), 0.2
+KEPT, KEPT_OFF = (-0.05, 0.1), 0.1
 THIN = 0.55                 # its thickness to its height and its length, for one standing on its edge
 MAX_TRANSLATION, MAX_SCALE = 80, 4      # Minecraft cuts a display's off there
 
