@@ -81,7 +81,7 @@ Written (git-ignored): assets/ms/textures/item/mobs/<name>.png, assets/ms/models
 tilted copy in mobs_26_3/ (an overlay build_shaders.py lists in pack.mcmeta); a mob's model for a screen,
 assets/ms/models/mobs/animated_gui/<name>.json, and the texture that keeps a screen redrawing it (SCREEN_MODELS); and
 run/mobs.json, which the release publishes for the plugin: each mob's custom model data, its clips (id and ticks
-played) and its hitbox, in blocks about the stand's feet.
+played), the clips it has a sound of its own for ("sounds") and its hitbox, in blocks about the stand's feet.
 """
 import base64
 import contextlib
@@ -572,6 +572,9 @@ def check(d, mob):
     animations = {a["name"]: a for a in d.get("animations", [])}
     if len(mob["clips"]) > MAX_CLIPS:
         errors.append("%d clips; at most %d" % (len(mob["clips"]), MAX_CLIPS))
+    for clip in mob.get("sounds", []):
+        if clip not in mob["clips"]:
+            errors.append("a sound for a clip it hasn't got, %s" % clip)
     for clip in mob["clips"]:
         if clip not in animations:
             errors.append("mobs/animated.json plays %s, which the model has no animation called" % clip)
@@ -1280,6 +1283,9 @@ def build(mob, write=True):
     if boxes:
         # the plugin can tell a hitbox the modeller drew from a fitted one
         out["hitbox_modelled"] = True
+    if mob.get("sounds"):
+        # the plugin plays the mob type's own mob:<type id>.<clip> event for these (assets/mob/sounds.json)
+        out["sounds"] = mob["sounds"]
     if not write:
         # for add_hitboxes.py: what turns a box in blocks into the model's units and back
         out["placement"] = {"f": f, "shift": shift, "centring": centring, "scale": scale, "fitted": fitted_box, "anchored": anchored}

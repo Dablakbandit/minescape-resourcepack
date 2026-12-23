@@ -1,5 +1,5 @@
 {
-  "_about": "Animated mobs: each an item on an armour stand's head, leather horse armour with this custom model data (from 100001, above every item's), its model a Blockbench model in mobs/models/ whose animations the item shader plays (build_mobs.py bakes them into the model's texture, the mobs stitch plays them). The item's dye names the clip, by the ids here, and when it started. clips are by the model's animation names; end is how a clip ends where the model's own loop setting isn't what the mob wants (loop, once and hold: it stands in its last frame until the next clip). scale is the model's size on the stand's head (at most 4); drop lowers it by that many blocks, so its feet meet the ground (or raises it, negative, for a mob that hovers); with none its model's y 0 stands on the ground. centre is the model's point (x, z in its units) that stands over the stand and that it turns about, for a mob whose middle isn't its body's (one holding a long weapon out in front); with none its middle at rest. textures swaps the model's textures, by their names in it, for other PNGs of the same layout (paths from mobs/models/): the same model and animations in other colours (see _variants). The release publishes mobs.json (each mob's custom model data, clip ids, ticks and a hitbox fitted to the model), which the plugin reads: a mob type names its mob here in entity_info's animated.",
+  "_about": "Animated mobs: each an item on an armour stand's head, leather horse armour with this custom model data (from 100001, above every item's), its model a Blockbench model in mobs/models/ whose animations the item shader plays (build_mobs.py bakes them into the model's texture, the mobs stitch plays them). The item's dye names the clip, by the ids here, and when it started. clips are by the model's animation names; end is how a clip ends where the model's own loop setting isn't what the mob wants (loop, once and hold: it stands in its last frame until the next clip). scale is the model's size on the stand's head (at most 4); drop lowers it by that many blocks, so its feet meet the ground (or raises it, negative, for a mob that hovers); with none its model's y 0 stands on the ground. centre is the model's point (x, z in its units) that stands over the stand and that it turns about, for a mob whose middle isn't its body's (one holding a long weapon out in front); with none its middle at rest. textures swaps the model's textures, by their names in it, for other PNGs of the same layout (paths from mobs/models/): the same model and animations in other colours (see _variants). sounds lists the clips the mob has a sound of its own for (ranged, magic, dragonfire): every mob type wearing it then plays mob:<type id>.<clip>, which must be in assets/mob/sounds.json, in place of the player's shot or spell (melee, defend and death always play the type's own attack, defend and death). The release publishes mobs.json (each mob's custom model data, clip ids, ticks and a hitbox fitted to the model), which the plugin reads: a mob type names its mob here in entity_info's animated.",
   "_skillcapes": "Skillcape emotes are props played the same way: skillcape_<skill>, <skill> the skill's name in lower case as the plugin has it (skillcape_attack, skillcape_ranged, skillcape_runecrafting, skillcape_construction), \"origin\": true and one clip, emote, which ends holding its last frame. The plugin stands it at the player's feet facing where they face, plays it once and takes it away. The player stands at the model's origin facing +z (a mob's front), their right hand on -x. origin keeps the model's origin over the stand, not its middle, and draws it a block a 16 units (no scale): within 60 units of the origin and 117 tall. A trimmed cape plays its cape's. These props are placeholders after OSRS's emotes, each as long as the cape's emote there (cooking's, smithing's and woodcutting's capped at 11.5 s: a clip that doesn't loop must be under 12 s, since it's timed from the game time mod 240 ticks).",
   "_variants": "Texture variants, as armour has looks: an entry with \"base\": \"<mob>\" and \"textures\": {\"<texture name in the base's model>\": \"<png, a path from mobs/models/ as model paths are>\"} is the base mob in other colours, under its own name and custom model data (the next free one), for a mob type's \"animated\". It takes its base's model, clips, scale, drop and hitbox (it may set scale, drop or the rest itself, not model or clips). A swapped texture has the model's texture's size and layout; the build stops if not. On Java each costs a sprite as big as its base's; on Bedrock only its texture.",
   "mobs": [
@@ -20,7 +20,12 @@
         "dragonfire": 6,
         "magic": 7,
         "ranged": 8
-      }
+      },
+      "sounds": [
+        "dragonfire",
+        "magic",
+        "ranged"
+      ]
     },
     {
       "custom_model_data": 100002,
@@ -560,6 +565,9 @@
         "defend": 5,
         "dragonfire": 6
       },
+      "sounds": [
+        "dragonfire"
+      ],
       "drop": -0.091
     },
     {
@@ -617,6 +625,9 @@
         "defend": 5,
         "dragonfire": 6
       },
+      "sounds": [
+        "dragonfire"
+      ],
       "drop": -0.08
     },
     {
@@ -636,6 +647,10 @@
         "magic": 6,
         "dragonfire": 7
       },
+      "sounds": [
+        "magic",
+        "dragonfire"
+      ],
       "drop": -0.068
     },
     {
@@ -946,6 +961,9 @@
         "defend": 5,
         "dragonfire": 6
       },
+      "sounds": [
+        "dragonfire"
+      ],
       "drop": -0.068
     },
     {
@@ -1046,6 +1064,9 @@
         "defend": 5,
         "dragonfire": 6
       },
+      "sounds": [
+        "dragonfire"
+      ],
       "drop": -0.091
     },
     {
@@ -1443,6 +1464,9 @@
         "defend": 5,
         "dragonfire": 6
       },
+      "sounds": [
+        "dragonfire"
+      ],
       "drop": -0.08
     },
     {
@@ -1790,7 +1814,10 @@
         "idle": 2,
         "defend": 3,
         "magic": 4
-      }
+      },
+      "sounds": [
+        "magic"
+      ]
     },
     {
       "custom_model_data": 100328,
@@ -1957,6 +1984,9 @@
         "defend": 5,
         "dragonfire": 6
       },
+      "sounds": [
+        "dragonfire"
+      ],
       "drop": -0.068
     },
     {
@@ -1981,6 +2011,9 @@
         "defend": 5,
         "dragonfire": 6
       },
+      "sounds": [
+        "dragonfire"
+      ],
       "drop": -0.068
     },
     {
@@ -3641,7 +3674,10 @@
         "walking": 1,
         "defend": 2,
         "magic": 3
-      }
+      },
+      "sounds": [
+        "magic"
+      ]
     },
     {
       "custom_model_data": 100284,
@@ -3663,7 +3699,10 @@
         "walking": 1,
         "defend": 2,
         "ranged": 3
-      }
+      },
+      "sounds": [
+        "ranged"
+      ]
     },
     {
       "custom_model_data": 100286,
@@ -3717,6 +3756,10 @@
         "magic": 4,
         "ranged": 5
       },
+      "sounds": [
+        "magic",
+        "ranged"
+      ],
       "drop": 0.539
     },
     {
