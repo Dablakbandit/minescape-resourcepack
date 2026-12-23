@@ -481,6 +481,11 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
 const float AMULET_OUT = %(amulet_out)s;
 const float AMULET_PULL = 2.25;
 
+// Gloves worn alone are drawn this much nearer the eye, in pixels: some sleeves are modelled exactly where a glove
+// lies (0.5 out from the arm), and a traced hit's depth is SKIN_PULL (0.1, armour.frag.glsl) nearer than where it is,
+// so the glove goes past that by as much again and shows over such a sleeve; one modelled further out covers it.
+const float GLOVES_PULL = 0.2;
+
 // An amulet's flat look drawn over a chestplate by its depth (armour.frag.glsl): in the world along the
 // face's own front, in rt_orig (rt_info w 1); in a screen, whose preview faces the viewer and may be drawn
 // mirrored with its normals not (1.20.1), towards the viewer, found from the face's own steps across the
@@ -508,6 +513,11 @@ void worn_only(int layer, int tile, inout StitchVertex v) {
     tint = vec4(0.0);
     rt_info = ivec4(5, 0, 0, 0);
     narrow(layer, uv, v);
+    if (layer == 1 && !stitch_in_screen()) {
+        vec3 eye = eye_at();
+        vec3 fromEye = v.position - eye;
+        v.position = eye + fromEye * (1.0 - GLOVES_PULL * PIXEL / max(length(fromEye), 0.05));
+    }
     if (layer == 2 && !stitch_in_screen()) {
         // as the traced model's: out from the body, then nearer the eye from the front alone (armour.frag.glsl)
         v.position += normalize(v.normal) * AMULET_OUT * PIXEL;
@@ -893,6 +903,14 @@ vec3 eye_at() {
 const float AMULET_OUT = %(amulet_out)s;
 const float AMULET_PULL = 2.25;
 
+// How much nearer the eye every traced hit's depth is, in pixels, along the eye's own line (only its depth: it is
+// drawn where it is). Most models have faces exactly on the skin's outer layer (0.25 out), and a hit is only as true
+// as the card's steps across the screen: up close those are too small to say it closer than about a hundredth of a
+// pixel (more seen edge on), where Minecraft's own offset of armour towards the eye, a 4096th of the distance, is
+// less, and the skin came through in specks from about a block away. Under the quarter of a pixel models are placed
+// by, so nothing modelled inside the skin's outer layer comes out over it.
+const float SKIN_PULL = 0.1;
+
 // The tracer (armour.vert.glsl, trace_card): the model under this pixel of the card, or clear.
 vec4 trace(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     // the limb's transform m (model pixels to the position space, a rotation and a scale s) maps the
@@ -952,9 +970,9 @@ vec4 trace(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     // is seen from the front, less as the eye goes round, none from the side or behind, where the
     // chestplate covers it as it would
     float d = length(hitPos - eyeP);
-    float pull = 0.0;
+    float pull = SKIN_PULL * 0.9375 / 16.0;
     if (rt_info.x == 6 && (origin + dir * h.best).z < -2.0) {
-        pull = AMULET_PULL * 0.9375 / 16.0 * clamp(dot(eye, normalize(m * vec3(0.0, 0.0, -1.0))), 0.0, 1.0);
+        pull += AMULET_PULL * 0.9375 / 16.0 * clamp(dot(eye, normalize(m * vec3(0.0, 0.0, -1.0))), 0.0, 1.0);
     }
     stitch_set_depth(eyeP + (hitPos - eyeP) * max(d - pull, d * 0.5) / max(d, 1e-4));
 #endif
@@ -1068,7 +1086,9 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
         nrm = -nrm;
     }
 #ifdef STITCH_HAS_FRAGMENT_DEPTH
-    stitch_set_depth(hitPos);
+    // as far forward as the armour's, so the two sort as they are modelled
+    float away = length(hitPos - eyeP);
+    stitch_set_depth(eyeP + (hitPos - eyeP) * max(away - SKIN_PULL * 0.9375 / 16.0, away * 0.5) / max(away, 1e-4));
 #endif
     return model_texel(animated_texel(h, rt_info.w), 0.55 + 0.45 * max(dot(nrm, eye), 0.0));
 }
