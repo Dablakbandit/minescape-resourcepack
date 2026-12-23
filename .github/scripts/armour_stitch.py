@@ -815,12 +815,17 @@ void trace_row(int row, int look, vec3 origin, vec3 dir, vec4 clip, inout Hit h)
     }
 }
 
-// how far a cape's swinging part hangs back standing still, and how much more for each radian the legs
-// swing (radians): it sways back with each step, and none past a sitting leg's. It rolls a little to the
-// side with each step too (CAPE_SWAY a radian of the legs' swing, one way then the other), and by
-// CAPE_BREEZE either way, once every CAPE_BREEZE_SECONDS, standing still.
+// how far a cape's swinging part hangs back standing still (radians), and how much more for each radian the legs
+// swing, CAPE_SWING_MOST more at most: clear of the trailing leg at every point of a walk or a sprint, and never up
+// to level, crouching too (43 degrees, on a body leant 29). Where the legs cross, nothing says whether the wearer
+// moves or stands, so there it is back at rest: CAPE_EASE rounds the turn there, and CAPE_SWING_ROUND the one at the
+// most. It rolls a little to the side with each step too (CAPE_SWAY a radian of the legs' swing, one way then the
+// other), and by CAPE_BREEZE either way, once every CAPE_BREEZE_SECONDS, standing still.
 const float CAPE_REST = 0.07;
-const float CAPE_SWING = 0.35;
+const float CAPE_SWING = 0.9;
+const float CAPE_SWING_MOST = 0.68;
+const float CAPE_EASE = 0.3;
+const float CAPE_SWING_ROUND = 0.12;
 const float CAPE_SWAY = 0.12;
 const float CAPE_BREEZE = 0.025;
 const float CAPE_BREEZE_SECONDS = 3.0;
@@ -830,6 +835,19 @@ const float CAPE_BREEZE_SECONDS = 3.0;
 const float CAPE_FLAP = 0.25;
 const float CAPE_FLAP_WALK = 0.35;
 const float CAPE_FLAP_SECONDS = 1.6;
+
+// A sitting leg's turns out from the body (HumanoidModel: about y and z, the right leg's), and the least of them seen
+// in its x axis's rise: a walking leg's is a twentieth of a sitting one's.
+const float SIT_YAW = 0.31415927;
+const float SIT_ROLL = 0.07853982;
+const float SIT_RISE = 0.035;
+
+// how far back a cape's swinging part hangs, the legs swung by walk (radians)
+float cape_back(float walk) {
+    float x = CAPE_SWING * (sqrt(walk * walk + CAPE_EASE * CAPE_EASE) - CAPE_EASE);
+    float over = clamp(x - CAPE_SWING_MOST + CAPE_SWING_ROUND, 0.0, 2.0 * CAPE_SWING_ROUND);
+    return CAPE_REST + min(x, CAPE_SWING_MOST + CAPE_SWING_ROUND) - over * over / (4.0 * CAPE_SWING_ROUND);
+}
 
 // p turned about x by a, y towards z
 vec3 turn_x(vec3 p, float a) {
@@ -1022,6 +1040,13 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     // the ray in the body's frame, about the leg's pivot (its space's origin)
     vec3 o = turn_x(origin, swing);
     vec3 d = turn_x(dir, swing);
+    // A sitting wearer's legs are up in front, as far as a sprinting one's reach (1.41 to 1.4), but turned out too, as
+    // a walking leg never is: that tells them apart, and is undone for the cape to hang square on the body.
+    bool sitting = abs(swing) > 1.2 && abs(dot(up, x)) > SIT_RISE;
+    if (sitting) {
+        o = turn_z(turn_y(o, SIT_YAW), SIT_ROLL);
+        d = turn_z(turn_y(d, SIT_YAW), SIT_ROLL);
+    }
     if (crouching) {
         // the body leant forward about its own pivot and the legs moved back (CROUCH_*): the ray into the
         // body's frame, then about where the leg's pivot stands upright, where the cape is modelled
@@ -1034,9 +1059,11 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     int swingEnd = fixedRows + int(round(split.g * 255.0));
     int leftEnd = swingEnd + int(round(split.b * 255.0));
     int rows = leftEnd + int(round(stitch_texel_fetch(ivec2(11, row)).r * 255.0));
-    float walk = abs(swing) > 1.2 ? 0.0 : clamp(swing, -0.9, 0.9);
+    // at rest sitting, and lying down (a leg past any stride's)
+    float stride = sitting || abs(swing) > 1.5 ? 0.0 : swing;
+    float walk = clamp(stride, -0.9, 0.9);
     float seconds = stitch_game_time * 1200.0;
-    float back = CAPE_REST + CAPE_SWING * abs(walk);
+    float back = cape_back(stride);
     float sway = CAPE_SWAY * walk + CAPE_BREEZE * sin(seconds / CAPE_BREEZE_SECONDS * 6.2831853);
     // only ever back from where the wings are modelled, never forward into the body
     float flap = (CAPE_FLAP + CAPE_FLAP_WALK * abs(walk)) * (0.5 - 0.5 * cos(seconds / CAPE_FLAP_SECONDS * 6.2831853));
@@ -1078,6 +1105,9 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     }
     if (crouching) {
         nb = turn_x(nb, CROUCH_LEAN);
+    }
+    if (sitting) {
+        nb = turn_y(turn_z(nb, -SIT_ROLL), -SIT_YAW);
     }
     vec3 nrm = normalize(m * turn_x(nb, -swing));
     vec3 hitPos = m * (origin + dir * h.best) + t;
