@@ -40,16 +40,22 @@ jobs:
         continue-on-error: true
         run: set -o pipefail; python .github/scripts/check_files.py 2>&1 | tee "$LOGS/files.log"
 
+      - name: Items on the ground
+        # every item's model lies on the floor where it is dropped: its `ground` display (ground_displays.py writes them)
+        id: ground
+        continue-on-error: true
+        run: set -o pipefail; python .github/scripts/ground_displays.py --check 2>&1 | tee "$LOGS/ground.log"
+
       - name: Armour sheets
         id: armour
         continue-on-error: true
-        run: set -o pipefail; python .github/scripts/build_armour.py 2>&1 | tee "$LOGS/armour.log"
+        run: set -o pipefail; python .github/scripts/generated.py build armour 2>&1 | tee "$LOGS/armour.log"
 
       - name: Animated mobs
         id: mobs
         if: steps.armour.outcome == 'success'
         continue-on-error: true
-        run: set -o pipefail; python .github/scripts/build_mobs.py 2>&1 | tee "$LOGS/mobs.log"
+        run: set -o pipefail; python .github/scripts/generated.py build mobs 2>&1 | tee "$LOGS/mobs.log"
 
       - name: Posed NPCs' head items
         # as main.yml: before legacy_models.py, which takes their elements, and count_icons.py, which lists them
@@ -103,6 +109,7 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           FILES: ${{ steps.files.outcome }}
+          GROUND: ${{ steps.ground.outcome }}
           ARMOUR: ${{ steps.armour.outcome }}
           MOBS: ${{ steps.mobs.outcome }}
           HEADS: ${{ steps.heads.outcome }}
@@ -115,7 +122,7 @@ jobs:
           failed=0
           rows=''
           details=''
-          for check in "files|Files (JSON, models, conflict markers)|$FILES" "armour|Armour sheets|$ARMOUR" \
+          for check in "files|Files (JSON, models, conflict markers)|$FILES" "ground|Items on the ground|$GROUND" "armour|Armour sheets|$ARMOUR" \
                        "mobs|Animated mobs|$MOBS" "heads|Posed NPCs' head items|$HEADS" \
                        "legacy|Models for clients before 1.21.11|$LEGACY" "icons|Stack count icons|$ICONS" \
                        "shaders|Slot text shaders|$SHADERS" "stitch|Stitch shaders|$STITCH"; do

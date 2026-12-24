@@ -265,7 +265,7 @@ has a **`cape`** folder with up to three groups, and the locked **player (refere
 | Group | Its pivot | In game |
 |---|---|---|
 | `shoulders` | `0 24 0` | fixed to the body: the yoke and top of a cape, a bag, a pack |
-| `swing` | the hinge, where it meets the shoulders | turns back about the hinge, about 4° standing and up to about 22° at full stride, and sways a few degrees side to side with each step, with a faint breeze standing still |
+| `swing` | the hinge, where it meets the shoulders | turns back about the hinge, about 4° standing and up to about 43° at full stride, back to rest as the legs cross (and sitting) but kept out between steps by a sprinting player, and sways a few degrees side to side with each step, with a faint breeze standing still |
 | `flap` | on the spine, at the wings' root | wings: each side turns back about the upright through the pivot, the sides opposite, about 14° standing and up to about 32° walking, about once every 1.6 s. Never forward into the body |
 
 ![Capes in Blockbench: the fire cape, the cooking cape (t) and wings](readme/capes_blockbench.png)
@@ -274,8 +274,10 @@ has a **`cape`** folder with up to three groups, and the locked **player (refere
   is z 3, its models a little further), from the shoulders (y about 25.5) down to the back of the
   knee (y about 6). Wings and packs can stand further out.
 - **Pivots matter:** move a group's pivot and you move what it turns about. A `swing` pivot should sit
-  on the cape's top edge, where it meets the shoulders; a `flap` pivot on the spine (x 0), at the
-  height the wings join the back.
+  on the cloth's top edge, on the side next to the body: cloth above it turns into the back as the rest
+  swings out. A `flap` pivot goes on the spine (x 0), at the height the wings join the back.
+- **All of the cloth in `swing`:** a piece of a flat cape's pattern left in `shoulders` stays on the back,
+  a hole in the cloth, when the rest swings. `shoulders` is for what doesn't hang: a yoke, a clasp, pads.
 - **Textures:** `<look>_details.png` holds the faces' texels, in their own colours (alpha 254), or
   exact greys to dye with the item's `colour`. An animated texture, Blockbench's (its frames one under
   another, with its frame time and interpolation), animates in game too: the fire cape's lava is
@@ -286,7 +288,7 @@ has a **`cape`** folder with up to three groups, and the locked **player (refere
   packs. Not in the inventory's preview, and not for OptiFine without Stitch.
 
 How far each part moves is a constant in `.github/scripts/armour_stitch.py`: `CAPE_REST`,
-`CAPE_SWING`, `CAPE_SWAY` and `CAPE_BREEZE` for swinging, `CAPE_FLAP`, `CAPE_FLAP_WALK` and
+`CAPE_SWING`, `CAPE_SWING_MOST`, `CAPE_SPRINT_DIP`, `CAPE_SWAY` and `CAPE_BREEZE` for swinging, `CAPE_FLAP`, `CAPE_FLAP_WALK` and
 `CAPE_FLAP_SECONDS` for flapping.
 
 ### Adding a cape

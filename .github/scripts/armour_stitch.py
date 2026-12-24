@@ -154,7 +154,7 @@ void torso(int shape, vec2 uv, inout StitchVertex v) {
 
 // The item's tile from its dye, or 0 (the plain look) for leather MineScape doesn't define. Layout 1 is
 // worn armour's, with the gloves or amulet worn beside it in place of a count; layout 2 the same, its
-// wearer crouching (worn boots carry it for their cape); layout 3 a posed wearer's (poses.py). The tile is
+// wearer crouching, or sprinting (worn boots carry it for their cape: worn_sprinting); layout 3 a posed wearer's (poses.py). The tile is
 // eight bits in every layout: bit 21 is low_detail()'s in layouts 0 to 2, the pose's in layout 3.
 int item_tile(vec4 color) {
     ivec3 c = ivec3(round(color.rgb * 255.0));
@@ -174,13 +174,18 @@ bool low_detail(vec4 color) {
     return dye != UNDYED && (dye >> 22) <= 2 && ((dye >> 21) & 1) != 0;
 }
 
-// The dye's layout as worn armour's: 1 worn, 2 worn and crouching, 0 anything else (leather never dyed,
+// The dye's layout as worn armour's: 1 worn, 2 worn and crouching or sprinting, 0 anything else (leather never dyed,
 // 0xA06540, reads as 2 but is none).
 int worn_layout(vec4 color) {
     ivec3 c = ivec3(round(color.rgb * 255.0));
     int dye = c.r << 16 | c.g << 8 | c.b;
     int kind = dye >> 22;
     return dye != UNDYED && (kind == 1 || kind == 2) ? kind : 0;
+}
+
+// Whether a layout 2 wearer is sprinting (the bit an item's frame has: ItemCount.SPRINTING), not crouching.
+bool worn_sprinting(vec4 color) {
+    return worn_layout(color) == 2 && (int(round(color.g * 255.0)) & 16) != 0;
 }
 
 // What worn armour's dye carries (its low twelve bits, the item's number, in layout 1): a chestplate's
@@ -392,7 +397,8 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
     }
     tint = vec4(stitch_texel_fetch(ivec2(column, top + 2 + kind)).rgb, 1.0);
     // a crouching wearer's (the boots' dye, layout 2): its cape is traced on the leaning body
-    bool crouching = cape >= 0 && worn_layout(v.color) == 2;
+    bool sprinting = cape >= 0 && worn_sprinting(v.color);
+    bool crouching = cape >= 0 && worn_layout(v.color) == 2 && !sprinting;
     v.color = vec4(1.0, 1.0, 1.0, v.color.a);
     // a cape's rows from the model's first (its fixed ones, then its swinging ones)
     int row = cape >= 0 ? model : model + part - 1;
@@ -412,9 +418,9 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
     float sphere = stitch_texel_fetch(ivec2(2, row)).r * 255.0 / 4.0;
     vec3 up = stitch_up();
     // an amulet's (kind 6) is drawn nearer the eye (AMULET_PULL); a cape's (kind 7) takes the world's up,
-    // and bit 30 if its wearer is crouching; its look's records (armour_models.traced: the table's rows
+    // bit 30 if its wearer is crouching and bit 31 if sprinting; its look's records (armour_models.traced: the table's rows
     // top + 4 and 5), where its faces are
-    rt_info = ivec4(cape >= 0 ? 7 : (amulet >= 0 ? 6 : 1), row, cape >= 0 ? pack_unit(up) | (crouching ? 1 << 30 : 0) : face / 2,
+    rt_info = ivec4(cape >= 0 ? 7 : (amulet >= 0 ? 6 : 1), row, cape >= 0 ? pack_unit(up) | (crouching ? 1 << 30 : 0) | (sprinting ? 1 << 31 : 0) : face / 2,
                     u24(stitch_texel_fetch(ivec2(column, top + 4 + kind))));
     // lit from above: the fragment shades the model itself
     v.normal = up;
@@ -481,6 +487,11 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
 const float AMULET_OUT = %(amulet_out)s;
 const float AMULET_PULL = 2.25;
 
+// Gloves worn alone are drawn this much nearer the eye, in pixels: some sleeves are modelled exactly where a glove
+// lies (0.5 out from the arm), and a traced hit's depth is SKIN_PULL (0.1, armour.frag.glsl) nearer than where it is,
+// so the glove goes past that by as much again and shows over such a sleeve; one modelled further out covers it.
+const float GLOVES_PULL = 0.2;
+
 // An amulet's flat look drawn over a chestplate by its depth (armour.frag.glsl): in the world along the
 // face's own front, in rt_orig (rt_info w 1); in a screen, whose preview faces the viewer and may be drawn
 // mirrored with its normals not (1.20.1), towards the viewer, found from the face's own steps across the
@@ -508,6 +519,11 @@ void worn_only(int layer, int tile, inout StitchVertex v) {
     tint = vec4(0.0);
     rt_info = ivec4(5, 0, 0, 0);
     narrow(layer, uv, v);
+    if (layer == 1 && !stitch_in_screen()) {
+        vec3 eye = eye_at();
+        vec3 fromEye = v.position - eye;
+        v.position = eye + fromEye * (1.0 - GLOVES_PULL * PIXEL / max(length(fromEye), 0.05));
+    }
     if (layer == 2 && !stitch_in_screen()) {
         // as the traced model's: out from the body, then nearer the eye from the front alone (armour.frag.glsl)
         v.position += normalize(v.normal) * AMULET_OUT * PIXEL;
@@ -805,12 +821,20 @@ void trace_row(int row, int look, vec3 origin, vec3 dir, vec4 clip, inout Hit h)
     }
 }
 
-// how far a cape's swinging part hangs back standing still, and how much more for each radian the legs
-// swing (radians): it sways back with each step, and none past a sitting leg's. It rolls a little to the
-// side with each step too (CAPE_SWAY a radian of the legs' swing, one way then the other), and by
-// CAPE_BREEZE either way, once every CAPE_BREEZE_SECONDS, standing still.
+// how far a cape's swinging part hangs back standing still (radians), and how much more for each radian the legs
+// swing, CAPE_SWING_MOST more at most: clear of the trailing leg at every point of a walk or a sprint, and never up
+// to level, crouching too (43 degrees, on a body leant 29). Where the legs cross, nothing says whether the wearer
+// moves or stands, so there it is back at rest: CAPE_EASE rounds the turn there, and CAPE_SWING_ROUND the one at the
+// most. A sprinting wearer's boots say so, and the cape stays out: at its most at each end of a stride, as walking, and
+// only CAPE_SPRINT_DIP in from it where the legs (CAPE_STRIDE at most, a sprint's) cross. It rolls a little to the side with each step too (CAPE_SWAY a radian of the legs' swing, one way then the
+// other), and by CAPE_BREEZE either way, once every CAPE_BREEZE_SECONDS, standing still.
 const float CAPE_REST = 0.07;
-const float CAPE_SWING = 0.35;
+const float CAPE_SWING = 0.9;
+const float CAPE_SWING_MOST = 0.68;
+const float CAPE_EASE = 0.3;
+const float CAPE_SWING_ROUND = 0.12;
+const float CAPE_SPRINT_DIP = 0.14;
+const float CAPE_STRIDE = 1.4;
 const float CAPE_SWAY = 0.12;
 const float CAPE_BREEZE = 0.025;
 const float CAPE_BREEZE_SECONDS = 3.0;
@@ -820,6 +844,25 @@ const float CAPE_BREEZE_SECONDS = 3.0;
 const float CAPE_FLAP = 0.25;
 const float CAPE_FLAP_WALK = 0.35;
 const float CAPE_FLAP_SECONDS = 1.6;
+
+// A sitting leg's turns out from the body (HumanoidModel: about y and z, the right leg's), and the least of them seen
+// in its x axis's rise: a walking leg's is a twentieth of a sitting one's.
+const float SIT_YAW = 0.31415927;
+const float SIT_ROLL = 0.07853982;
+const float SIT_RISE = 0.035;
+
+// how far back a cape's swinging part hangs, the legs swung by walk (radians)
+float cape_back(float walk) {
+    float x = CAPE_SWING * (sqrt(walk * walk + CAPE_EASE * CAPE_EASE) - CAPE_EASE);
+    float over = clamp(x - CAPE_SWING_MOST + CAPE_SWING_ROUND, 0.0, 2.0 * CAPE_SWING_ROUND);
+    return CAPE_REST + min(x, CAPE_SWING_MOST + CAPE_SWING_ROUND) - over * over / (4.0 * CAPE_SWING_ROUND);
+}
+
+// as cape_back, sprinting: even in time, as the legs swing by a cosine
+float cape_back_sprint(float walk) {
+    float reach = min(walk * walk / (CAPE_STRIDE * CAPE_STRIDE), 1.0);
+    return CAPE_REST + CAPE_SWING_MOST - CAPE_SPRINT_DIP * (1.0 - reach);
+}
 
 // p turned about x by a, y towards z
 vec3 turn_x(vec3 p, float a) {
@@ -893,6 +936,14 @@ vec3 eye_at() {
 const float AMULET_OUT = %(amulet_out)s;
 const float AMULET_PULL = 2.25;
 
+// How much nearer the eye every traced hit's depth is, in pixels, along the eye's own line (only its depth: it is
+// drawn where it is). Most models have faces exactly on the skin's outer layer (0.25 out), and a hit is only as true
+// as the card's steps across the screen: up close those are too small to say it closer than about a hundredth of a
+// pixel (more seen edge on), where Minecraft's own offset of armour towards the eye, a 4096th of the distance, is
+// less, and the skin came through in specks from about a block away. Under the quarter of a pixel models are placed
+// by, so nothing modelled inside the skin's outer layer comes out over it.
+const float SKIN_PULL = 0.1;
+
 // The tracer (armour.vert.glsl, trace_card): the model under this pixel of the card, or clear.
 vec4 trace(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     // the limb's transform m (model pixels to the position space, a rotation and a scale s) maps the
@@ -952,9 +1003,9 @@ vec4 trace(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     // is seen from the front, less as the eye goes round, none from the side or behind, where the
     // chestplate covers it as it would
     float d = length(hitPos - eyeP);
-    float pull = 0.0;
+    float pull = SKIN_PULL * 0.9375 / 16.0;
     if (rt_info.x == 6 && (origin + dir * h.best).z < -2.0) {
-        pull = AMULET_PULL * 0.9375 / 16.0 * clamp(dot(eye, normalize(m * vec3(0.0, 0.0, -1.0))), 0.0, 1.0);
+        pull += AMULET_PULL * 0.9375 / 16.0 * clamp(dot(eye, normalize(m * vec3(0.0, 0.0, -1.0))), 0.0, 1.0);
     }
     stitch_set_depth(eyeP + (hitPos - eyeP) * max(d - pull, d * 0.5) / max(d, 1e-4));
 #endif
@@ -992,6 +1043,7 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     vec3 dir = mi * (f.position - eyeP);
     int n = rt_info.z & 0x3FFFFFFF;
     bool crouching = (rt_info.z & (1 << 30)) != 0;
+    bool sprinting = (rt_info.z & (1 << 31)) != 0;
     vec3 up = vec3(float((n >> 20) & 1023), float((n >> 10) & 1023), float(n & 1023)) / 1023.0 * 2.0 - 1.0;
     vec3 x = normalize(m[0]);
     vec3 down = -up + dot(up, x) * x;
@@ -1004,6 +1056,13 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     // the ray in the body's frame, about the leg's pivot (its space's origin)
     vec3 o = turn_x(origin, swing);
     vec3 d = turn_x(dir, swing);
+    // A sitting wearer's legs are up in front, as far as a sprinting one's reach (1.41 to 1.4), but turned out too, as
+    // a walking leg never is: that tells them apart, and is undone for the cape to hang square on the body.
+    bool sitting = abs(swing) > 1.2 && abs(dot(up, x)) > SIT_RISE;
+    if (sitting) {
+        o = turn_z(turn_y(o, SIT_YAW), SIT_ROLL);
+        d = turn_z(turn_y(d, SIT_YAW), SIT_ROLL);
+    }
     if (crouching) {
         // the body leant forward about its own pivot and the legs moved back (CROUCH_*): the ray into the
         // body's frame, then about where the leg's pivot stands upright, where the cape is modelled
@@ -1016,9 +1075,11 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     int swingEnd = fixedRows + int(round(split.g * 255.0));
     int leftEnd = swingEnd + int(round(split.b * 255.0));
     int rows = leftEnd + int(round(stitch_texel_fetch(ivec2(11, row)).r * 255.0));
-    float walk = abs(swing) > 1.2 ? 0.0 : clamp(swing, -0.9, 0.9);
+    // at rest sitting, and lying down (a leg past any stride's)
+    float stride = sitting || abs(swing) > 1.5 ? 0.0 : swing;
+    float walk = clamp(stride, -0.9, 0.9);
     float seconds = stitch_game_time * 1200.0;
-    float back = CAPE_REST + CAPE_SWING * abs(walk);
+    float back = sprinting ? cape_back_sprint(stride) : cape_back(stride);
     float sway = CAPE_SWAY * walk + CAPE_BREEZE * sin(seconds / CAPE_BREEZE_SECONDS * 6.2831853);
     // only ever back from where the wings are modelled, never forward into the body
     float flap = (CAPE_FLAP + CAPE_FLAP_WALK * abs(walk)) * (0.5 - 0.5 * cos(seconds / CAPE_FLAP_SECONDS * 6.2831853));
@@ -1061,6 +1122,9 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     if (crouching) {
         nb = turn_x(nb, CROUCH_LEAN);
     }
+    if (sitting) {
+        nb = turn_y(turn_z(nb, -SIT_ROLL), -SIT_YAW);
+    }
     vec3 nrm = normalize(m * turn_x(nb, -swing));
     vec3 hitPos = m * (origin + dir * h.best) + t;
     vec3 eye = normalize(eyeP - hitPos);
@@ -1068,7 +1132,9 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
         nrm = -nrm;
     }
 #ifdef STITCH_HAS_FRAGMENT_DEPTH
-    stitch_set_depth(hitPos);
+    // as far forward as the armour's, so the two sort as they are modelled
+    float away = length(hitPos - eyeP);
+    stitch_set_depth(eyeP + (hitPos - eyeP) * max(away - SKIN_PULL * 0.9375 / 16.0, away * 0.5) / max(away, 1e-4));
 #endif
     return model_texel(animated_texel(h, rt_info.w), 0.55 + 0.45 * max(dot(nrm, eye), 0.0));
 }

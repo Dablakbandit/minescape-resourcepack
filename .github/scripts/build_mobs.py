@@ -33,7 +33,7 @@ where the model rests at each rect corner (min-min, max-min, max-max, min-max); 
 where the face's texels are at each of those corners (u, v in the sprite, in 16384ths of a texel). A keyframe: the bone's model-space transform there, a rotation (quaternion, its largest
 component left out: 2 bits say which, 11 each the other three), an offset (16 bits an axis) and a scale along each of the
 bone's own axes (12 bits each, in 1024ths, up to 4): posed = rotate(q, scale * rest) + offset (split()). A clip: its first frame, its frames, how it ends
-(0 hold the last frame, 1 loop, 2 back to rest) and how many ticks the clip before it fades into it over. A looping
+(0 hold the last frame, 1 loop, 2 once: drawn as 0, its last frame until the next clip) and how many ticks the clip before it fades into it over. A looping
 clip plays on the game's clock (its phase the game time mod its length), any other from the tick the dye says.
 
 Each animation is sampled once a game tick as Blockbench poses it: a bone turns about its pivot by its rest rotation
@@ -81,14 +81,17 @@ Written (git-ignored): assets/ms/textures/item/mobs/<name>.png, assets/ms/models
 tilted copy in mobs_26_3/ (an overlay build_shaders.py lists in pack.mcmeta); a mob's model for a screen,
 assets/ms/models/mobs/animated_gui/<name>.json, and the texture that keeps a screen redrawing it (SCREEN_MODELS); and
 run/mobs.json, which the release publishes for the plugin: each mob's custom model data, its clips (id and ticks
-played) and its hitbox, in blocks about the stand's feet.
+played), the clips it has a sound of its own for ("sounds") and its hitbox, in blocks about the stand's feet.
 """
 import base64
+import contextlib
 import io
 import json
 import math
 import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 
 import numpy as np
 from PIL import Image
@@ -126,6 +129,8 @@ INSET = 0.125
 # a tilted model's faces (TILTED_OVERLAY) sit further in, which tells the stitch the face it has is tilted: a shader
 # pack's program on 26.3 still shares a quad's corners, and measures the turn from them, against the tilted rest
 TILTED_INSET = 0.3125
+# a uv this little short of a texel's edge (a rounded number) is on it, in texels
+UV_NOISE = 1e-3
 # the cube angles every Minecraft version takes (from 1.21.6 any angle, but not before)
 CUBE_ANGLES = (-45.0, -22.5, 0.0, 22.5, 45.0)
 MAX_FRAMES = 255
@@ -567,6 +572,9 @@ def check(d, mob):
     animations = {a["name"]: a for a in d.get("animations", [])}
     if len(mob["clips"]) > MAX_CLIPS:
         errors.append("%d clips; at most %d" % (len(mob["clips"]), MAX_CLIPS))
+    for clip in mob.get("sounds", []):
+        if clip not in mob["clips"]:
+            errors.append("a sound for a clip it hasn't got, %s" % clip)
     for clip in mob["clips"]:
         if clip not in animations:
             errors.append("mobs/animated.json plays %s, which the model has no animation called" % clip)
@@ -959,14 +967,17 @@ def build(mob, write=True):
     def face_uv(fd):
         """A face's texture and its uv rect in that texture's pixels."""
         src, per = texture_of(fd["texture"])
-        u0, v0, u1, v1 = (round(c * per) for c in fd["uv"])
-        # a face whose uv is a point, or under a texel of a small texture (a solid colour), draws the texel
-        # there, as Blockbench does: at least one texel each way, inside the texture
+        uv = [c * per for c in fd["uv"]]
+        u0, v0, u1, v1 = (round(c) for c in uv)
+        # a face whose uv is a point, or under a texel of a small texture (a solid colour), draws the texel its uv is
+        # in, as Blockbench does: at least one texel each way, inside the texture. The texel is the one its middle falls
+        # in, not the nearest edge's: a uv from 67.61 to 67.9 is in texel 67, and read as 68 (clear) it left the
+        # abyssal guardian without its shins
         if u0 == u1:
-            u0 = min(u0, src.width - 1)
+            u0 = max(0, min(math.floor((uv[0] + uv[2]) / 2 + UV_NOISE), src.width - 1))
             u1 = u0 + 1
         if v0 == v1:
-            v0 = min(v0, src.height - 1)
+            v0 = max(0, min(math.floor((uv[1] + uv[3]) / 2 + UV_NOISE), src.height - 1))
             v1 = v0 + 1
         return src, (u0, v0, u1, v1)
 
@@ -1272,26 +1283,52 @@ def build(mob, write=True):
     if boxes:
         # the plugin can tell a hitbox the modeller drew from a fitted one
         out["hitbox_modelled"] = True
+    if mob.get("sounds"):
+        # the plugin plays the mob type's own mob:<type id>.<clip> event for these (assets/mob/sounds.json)
+        out["sounds"] = mob["sounds"]
     if not write:
         # for add_hitboxes.py: what turns a box in blocks into the model's units and back
         out["placement"] = {"f": f, "shift": shift, "centring": centring, "scale": scale, "fitted": fitted_box, "anchored": anchored}
     return out
 
 
-def main():
+def start_worker():
+    """Readies one of main()'s processes."""
     global TILT_M
     TILT_M = euler_zyx(TILT)
+    if "GENERATED_READS" in os.environ:
+        # a build whose files are watched (generated.py), whichever process reads them
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import generated
+        generated.watch()
+
+
+def build_one(mob):
+    """(its name, what build gives or None, its ModelError's message or None, what it printed)"""
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        try:
+            built, error = build(mob), None
+        except ModelError as e:
+            built, error = None, str(e)
+    return mob["name"], built, error, said.getvalue()
+
+
+def main():
     published, failed = {}, []
     # the screen models' clock: two clear frames, a tick each (SCREEN_MODELS)
     os.makedirs(TEXTURES, exist_ok=True)
     Image.new("RGBA", (4, 8), (0, 0, 0, 0)).save(os.path.join(TEXTURES, SCREEN_CLOCK + ".png"))
     with open(os.path.join(TEXTURES, SCREEN_CLOCK + ".png.mcmeta"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"animation": {"frametime": 1}}, fh)
-    for mob in definitions():
-        try:
-            published[mob["name"]] = build(mob)
-        except ModelError as e:
-            failed.append(str(e))
+    # a mob a process, as many at once as there are cores (eight at most); what each prints comes in the mobs' own order
+    with ProcessPoolExecutor(min(8, os.cpu_count() or 1), mp_context=get_context("spawn"), initializer=start_worker) as pool:
+        for name, built, error, said in pool.map(build_one, definitions()):
+            print(said, end="")
+            if error is None:
+                published[name] = built
+            else:
+                failed.append(error)
     if failed:
         raise SystemExit("These models can't be built:\n  " + "\n  ".join("\n".join(failed).split("\n")))
     os.makedirs(os.path.dirname(PUBLISHED), exist_ok=True)

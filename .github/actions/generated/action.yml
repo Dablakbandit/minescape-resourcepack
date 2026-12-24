@@ -1,0 +1,48 @@
+name: Armour sheets or animated mobs
+description: >-
+  Puts build_armour.py's or build_mobs.py's files in the pack folder: from the cache if nothing the script reads
+  has changed since they were built, else by running it (and caching them, before a later step changes any). Python
+  is set up already.
+inputs:
+  what:
+    description: armour or mobs, as in .github/scripts/generated.py
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install Python packages
+      shell: bash
+      run: pip install pillow numpy
+
+    - name: Key
+      # every input's hash (generated.py), so taken before a build step changes the pack folder
+      id: inputs
+      shell: bash
+      env:
+        WHAT: ${{ inputs.what }}
+      run: |
+        set -euo pipefail
+        python .github/scripts/generated.py key "$WHAT" > "$RUNNER_TEMP/generated-$WHAT"
+        cat "$RUNNER_TEMP/generated-$WHAT" >> "$GITHUB_OUTPUT"
+
+    - name: Take from the cache
+      id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ steps.inputs.outputs.paths }}
+        key: ${{ steps.inputs.outputs.key }}
+
+    - name: Build
+      # fails if the script touches a file the key leaves out
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        WHAT: ${{ inputs.what }}
+      run: python .github/scripts/generated.py build "$WHAT"
+
+    - name: Cache
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ steps.inputs.outputs.paths }}
+        key: ${{ steps.inputs.outputs.key }}

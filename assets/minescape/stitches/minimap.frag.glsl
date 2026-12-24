@@ -7,7 +7,8 @@
 // the ground never takes (MinimapColours), found from the five by five round where this is and drawn upright, as
 // OSRS's are: round, lit from the top left and with a shadow to the bottom right, in half pixels to be round at that
 // size. Over them OSRS's yellow hint arrow, where the top row says (msMinimapNumber), on where the player is led or
-// at the ring pointing to it. The icons' and the dots' maps leave the rest to the map under them.
+// at the ring pointing to it. The icons' and the dots' maps leave the rest to the map under them. The ground in its real
+// colours is four maps, each leaving the others' quarters to them; the first has the ring.
 const int MS_MINIMAP_DIGIT[4] = int[](180, 220, 255, 135);
 
 // One of the icons on the icons' map (PlayerMinimap's ICON_LIST): from the second row, eleven of the same
@@ -42,10 +43,34 @@ int msMinimapNumber(int from) {
     return value;
 }
 
+// The ground in its real colours (MinimapTrueColour in the plugin): each block is two by two of its map's pixels,
+// across then down, six bits of its 24 bit colour in each, the highest first: the lowest six of the pixel's red, green
+// and blue, 0 to 255, times these. Every one of the 64 is some colour of Minecraft's maps, whose palette has been
+// the same since 1.17. The map has a quarter of the ground: north west, north east, south west or south east, the
+// southern two upside down, so that the top rows (the marks and settings) are past the ring. Clear is unmapped, black.
+const ivec3 MS_MINIMAP_KEY = ivec3(1, 2, 3);
+
+vec4 msMinimapGround(ivec2 block, int quarter) {
+    if (block.x / 64 != quarter % 2 || block.y / 64 != quarter / 2) {
+        return vec4(0.0);
+    }
+    ivec2 at = ivec2(block.x % 64, quarter < 2 ? block.y : 127 - block.y) * 2;
+    int value = 0;
+    for (int i = 0; i < 4; i++) {
+        vec4 texel = stitch_texel_fetch(at + ivec2(i % 2, i / 2));
+        if (texel.a < 0.5) {
+            return vec4(0.0, 0.0, 0.0, 1.0);
+        }
+        ivec3 colour = ivec3(round(texel.rgb * 255.0)) * MS_MINIMAP_KEY;
+        value = value * 64 + (colour.r + colour.g + colour.b) % 64;
+    }
+    return vec4(vec3(ivec3(value / 65536, value / 256 % 256, value % 256)) / 255.0, 1.0);
+}
+
 // The minimap's colour here: alpha -1 where this isn't one of its maps, 0 where it draws nothing.
 vec4 msMinimapColour() {
     if (msMinimap.z > 0.5) {
-        int msLayer = msMinimap.z > 64.0 ? 2 : msMinimap.z > 32.0 ? 1 : 0;
+        int msLayer = int(msMinimap.z / 32.0);
         float msTurn = msMinimap.z - 32.0 * float(msLayer);
         vec2 msAt = floor(msMinimap.xy) + 0.5;
         float msRadius = length(msAt);
@@ -58,7 +83,7 @@ vec4 msMinimapColour() {
         if (!msNorthUp) {
             msMap = msTurned * msMap;
         }
-        if (msLayer > 0 && msRadius >= 60.0) {
+        if (msLayer > 0 && msLayer != 3 && msRadius >= 60.0) {
             return vec4(0.0);
         }
         if (msLayer == 1) {
@@ -166,6 +191,8 @@ vec4 msMinimapColour() {
             if (msPixel.a < 0.0) {
                 return vec4(0.0);
             }
+        } else if (msLayer > 2 && msRadius < 60.0) {
+            return msMinimapGround(ivec2(floor(vec2(msMap.x, -msMap.y) + 64.0)), msLayer - 3);
         } else if (msRadius < 60.0) {
             msPixel = stitch_texel_fetch(ivec2(floor((vec2(msMap.x, -msMap.y) / 128.0 + 0.5) * vec2(stitch_texture_size()))));
             if (msPixel.a < 0.5) {
