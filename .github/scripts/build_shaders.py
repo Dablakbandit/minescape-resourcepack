@@ -312,6 +312,12 @@ SIDEBAR_WIDTH = 150
 # map's top, as OSRS's rise to its XP counter; in a bottom corner the same, but up from the map's top, clear
 # of the hotbar; beside the hotbar, over the map from its side by the hotbar, above the orbs' row if there. The server sends the line each client
 # tick while one is rising, so they move on every client, those whose text shaders have no clock too.
+# The XP tracker (HudOrbs.tracker), the panel OSRS has at the top of its drops, is the mark 100: it stands
+# where the drops end, in the first drop slots, the slot its size: 1, 1.5 and 2 times. In a top corner the
+# drops then rise to under it, the colour's second bit set on them; where they end above the map it goes
+# above their end. A drop's size is its slot's too, MS_DROPS_LIFE slots for each. The minimap's position 6
+# puts both under the boss bars in the middle of the screen's top, and 7 in its left or right corner, by
+# the size's low bit, whatever the minimap does.
 ORBS_VERTEX = """
 const float MS_ORBS_SLOT = 512.0;
 // XP drops: the first one's slot and how many client ticks one rises for; how far it rises; how far its top
@@ -323,6 +329,14 @@ const float MS_DROPS_BELOW_TOP = 4.0;
 const float MS_DROPS_GAP = 8.0;
 const float MS_DROPS_PAST_ORBS = 50.0;
 const float MS_DROPS_OVER_ORBS = 26.0;
+// how many sizes there are, each half as big again; the tracker's height with the gap under it, its width, and its top above
+// the middle of its first line; where the top of the screen's middle is free, under the boss bars, and its corners
+const int MS_TRACKER_SIZES = 3;
+const float MS_TRACKER_HEIGHT = 31.0;
+const float MS_TRACKER_WIDTH = 78.0;
+const float MS_TRACKER_TOP = 7.0;
+const float MS_TRACKER_UNDER_BARS = 42.0;
+const float MS_TRACKER_CORNER = 4.0;
 // the action bar's line: its top this far above the screen's bottom
 const float MS_ORBS_ROW = 72.0;
 // a glyph's middle below the line's top (the hud font sets every one of them on it)
@@ -379,20 +393,22 @@ vec2 msOrbs(inout vec4 color, vec2 at) {
         return vec2(0.0);
     }
     int mark = info.r >> 3;
-    if (mark != 6 && mark != 5) {
+    if (mark != 6 && mark != 5 && mark != 4) {
         return vec2(0.0);
     }
+    bool tracker = mark == 4;
     bool drop = mark == 5;
     int corner = info.r & 7;
     int size = info.g >> 4;
     int colour = (info.g >> 2) & 3;
     float up = float(((info.g & 3) << 6 | info.b) - 128);
     int slot = int(round((at.x - width / 2.0) / MS_ORBS_SLOT));
-    if (drop ? slot < MS_DROPS_FIRST || slot >= MS_DROPS_FIRST + MS_DROPS_LIFE : slot < 0 || slot > 4) {
+    int last = tracker ? MS_DROPS_FIRST + MS_TRACKER_SIZES : drop ? MS_DROPS_FIRST + MS_TRACKER_SIZES * MS_DROPS_LIFE : 5;
+    if (slot < (tracker || drop ? MS_DROPS_FIRST : 0) || slot >= last) {
         return vec2(0.0);
     }
-    // a drop is white, its two bits not a colour
-    vec3 drawn = MS_ORBS_COLOUR[drop ? 0 : colour];
+    // a drop and the tracker are white, their two bits not a colour
+    vec3 drawn = MS_ORBS_COLOUR[tracker || drop ? 0 : colour];
     color.rgb = (shadow ? floor(drawn / 4.0) : drawn) / 255.0;
 
     // the ring, in GUI pixels, where the minimap stitch puts it: half the screen's height is 1 there
@@ -417,24 +433,43 @@ vec2 msOrbs(inout vec4 color, vec2 at) {
     // the glyph's place in its slot, the minimap's offset across with it
     vec2 inSlot = at - vec2(width / 2.0 + float(slot) * MS_ORBS_SLOT, row + MS_ORBS_MIDDLE);
 
-    if (drop) {
+    if (tracker || drop) {
         float away = corner == 0 || corner == 3 || corner == 5 ? 1.0 : -1.0;
         bool orbs = (colour & 1) != 0;
         float top = centre.y - radius;
+        float scale = 1.0 + 0.5 * float(tracker ? slot - MS_DROPS_FIRST : (slot - MS_DROPS_FIRST) / MS_DROPS_LIFE);
         float x, end;
-        if (corner >= 4) {
+        bool tracked = tracker || (colour & 2) != 0;
+        // whether the drops end above the map, the tracker then over their end and not they under it
+        bool over = bottom && corner < 6;
+        if (corner >= 6) {
+            x = corner == 6 ? width / 2.0 : (size & 1) != 0 ? width - MS_TRACKER_CORNER : MS_TRACKER_CORNER;
+            end = corner == 6 ? MS_TRACKER_UNDER_BARS : MS_TRACKER_CORNER + MS_TRACKER_TOP;
+        } else if (corner >= 4) {
             x = centre.x - away * radius;
             end = top - (orbs ? MS_DROPS_OVER_ORBS : MS_DROPS_GAP) - MS_DROPS_RISE;
         } else {
             x = centre.x + away * (radius + (orbs ? MS_DROPS_PAST_ORBS : MS_DROPS_GAP));
             end = bottom ? top - MS_DROPS_RISE : top + MS_DROPS_BELOW_TOP;
         }
-        x = clamp(x, MS_ORBS_EDGE, width - MS_ORBS_EDGE);
-        // MS_DROPS_RISE up to its end, moved as a whole to stay on the screen
-        float shift = max(0.0, MS_ORBS_KEEP - end);
+        if (corner < 6) {
+            // the whole tracker on the screen, the drops under it with it
+            float wide = tracked ? MS_TRACKER_WIDTH * scale + MS_TRACKER_CORNER : MS_ORBS_EDGE;
+            x = clamp(x, away < 0.0 ? wide : MS_ORBS_EDGE, away > 0.0 ? width - wide : width - MS_ORBS_EDGE);
+        }
+        float room = MS_TRACKER_HEIGHT * scale;
+        // MS_DROPS_RISE up to its end, moved as a whole to stay on the screen, the tracker with it
+        float shift = max(0.0, MS_ORBS_KEEP + (tracked && over ? room : 0.0) - end);
         shift -= max(0.0, end + MS_DROPS_RISE + shift - height + MS_ORBS_KEEP);
-        float risen = MS_DROPS_RISE * float(slot - MS_DROPS_FIRST) / float(MS_DROPS_LIFE - 1);
-        return vec2(x, end + shift + MS_DROPS_RISE - risen) + inSlot - at;
+        if (tracker) {
+            float panel = over ? end + shift - room : max(end + shift - MS_DROPS_BELOW_TOP, MS_TRACKER_CORNER);
+            return vec2(x, panel + MS_TRACKER_TOP * scale) + inSlot * scale - at;
+        }
+        if (tracked && !over) {
+            shift += room;
+        }
+        float risen = MS_DROPS_RISE * float((slot - MS_DROPS_FIRST) %% MS_DROPS_LIFE) / float(MS_DROPS_LIFE - 1);
+        return vec2(x, end + shift + MS_DROPS_RISE - risen) + inSlot * scale - at;
     }
 
     // Round the ring: in a corner, down its side away from the edge; beside the hotbar, over its top.
