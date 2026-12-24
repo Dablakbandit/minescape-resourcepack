@@ -83,6 +83,9 @@ def pack_fonts():
     """Every font the pack has, by its id: assets/<namespace>/font/<path>.json is <namespace>:<path>."""
     found = []
     for namespace in sorted(os.listdir(ASSETS)):
+        if namespace == "minimap":
+            # 28,000 glyphs all of a width, which the plugin has no need to be told
+            continue
         folder = os.path.join(ASSETS, namespace, "font")
         for here, _, files in os.walk(folder):
             for name in sorted(files):

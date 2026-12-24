@@ -258,9 +258,11 @@ LIFT = """vec3 position = Position;
         }
     }
     vec4 view = ModelViewMat * vec4(position, 1.0);
-    view.xy += msOffset;
-    view.xy += msSidebar(msColor, view.xy);
-    view.xy += msOrbs(msColor, view.xy);
+    if (!msTextMap(msColor, view.xy)) {
+        view.xy += msOffset;
+        view.xy += msSidebar(msColor, view.xy);
+        view.xy += msOrbs(msColor, view.xy);
+    }
     gl_Position = ProjMat * view;"""
 # MineScape's sidebar (the plugin's SidebarText): its title and lines are coloured with a mark in their
 # low bits, red's low four 9 (never its high four, where the plugin keeps the colour), and a setting in
@@ -371,6 +373,28 @@ const float MS_ORBS_EDGE = 9.0;
 // white for the orbs, then OSRS's colours for a number, full to empty
 const vec3 MS_ORBS_COLOUR[4] = vec3[](vec3(255.0), vec3(0.0, 255.0, 0.0), vec3(255.0, 255.0, 0.0), vec3(255.0, 0.0, 0.0));
 
+// The minimap's middle in GUI pixels, where the minimap stitch puts it (half the screen's height is 1 there), its
+// ring's radius, which side of the map is away from the screen's edge, and how big the map's own GUI pixels are: they
+// are at Minecraft's automatic scale, which may not be the one chosen.
+vec2 msRing(int corner, int size, float up, float width, float height, out float radius, out float side, out float pixel) {
+    float halfSize = (size == 0 ? MS_MINIMAP_SMALL : size == 2 ? MS_MINIMAP_LARGE : size == 3 ? MS_MINIMAP_EXTRA_LARGE : MS_MINIMAP_SIZE) * MS_MINIMAP_REACH;
+    radius = halfSize * height / 2.0;
+    float edge = (halfSize + MS_MINIMAP_GAP) * height / 2.0;
+    vec2 screen = %(screen)s;
+    float gui = max(1.0, min(floor(screen.x / 320.0), floor(screen.y / 240.0)));
+    pixel = gui * height / screen.y;
+    vec2 centre;
+    if (corner >= 4) {
+        side = corner == 4 ? -1.0 : 1.0;
+        centre = vec2(width / 2.0 + side * ((MS_MINIMAP_HOTBAR + MS_MINIMAP_HOTBAR_GAP) * pixel + radius), height - edge);
+    } else {
+        side = corner == 0 || corner == 3 ? 1.0 : -1.0;
+        centre = vec2(side > 0.0 ? edge : width - edge, corner >= 2 ? height - edge : edge);
+    }
+    centre.y -= up * pixel;
+    return centre;
+}
+
 vec2 msOrbs(inout vec4 color, vec2 at) {
     if (ProjMat[2][3] != 0.0) {
         return vec2(0.0);
@@ -411,25 +435,9 @@ vec2 msOrbs(inout vec4 color, vec2 at) {
     vec3 drawn = MS_ORBS_COLOUR[tracker || drop ? 0 : colour];
     color.rgb = (shadow ? floor(drawn / 4.0) : drawn) / 255.0;
 
-    // the ring, in GUI pixels, where the minimap stitch puts it: half the screen's height is 1 there
-    float halfSize = (size == 0 ? MS_MINIMAP_SMALL : size == 2 ? MS_MINIMAP_LARGE : size == 3 ? MS_MINIMAP_EXTRA_LARGE : MS_MINIMAP_SIZE) * MS_MINIMAP_REACH;
-    float radius = halfSize * height / 2.0;
-    float edge = (halfSize + MS_MINIMAP_GAP) * height / 2.0;
-    // the map's own GUI pixels are at Minecraft's automatic scale, which may not be the one chosen
-    vec2 screen = %(screen)s;
-    float gui = max(1.0, min(floor(screen.x / 320.0), floor(screen.y / 240.0)));
-    float pixel = gui * height / screen.y;
-    vec2 centre;
-    float side;
+    float radius, side, pixel;
+    vec2 centre = msRing(corner, size, up, width, height, radius, side, pixel);
     bool bottom = corner >= 2;
-    if (corner >= 4) {
-        side = corner == 4 ? -1.0 : 1.0;
-        centre = vec2(width / 2.0 + side * ((MS_MINIMAP_HOTBAR + MS_MINIMAP_HOTBAR_GAP) * pixel + radius), height - edge);
-    } else {
-        side = corner == 0 || corner == 3 ? 1.0 : -1.0;
-        centre = vec2(side > 0.0 ? edge : width - edge, bottom ? height - edge : edge);
-    }
-    centre.y -= up * pixel;
     // the glyph's place in its slot, the minimap's offset across with it
     vec2 inSlot = at - vec2(width / 2.0 + float(slot) * MS_ORBS_SLOT, row + MS_ORBS_MIDDLE);
 
@@ -497,6 +505,55 @@ vec2 msOrbs(inout vec4 color, vec2 at) {
     }
     middle = clamp(middle, vec2(MS_ORBS_EDGE), vec2(width, height) - MS_ORBS_EDGE);
     return middle + inSlot - at;
+}
+"""
+# The minimap as text (minimap_font.py's glyphs, the plugin's TextMinimap), for players whose shader pack replaces the
+# world's text shader and with it the minimap stitch: a screen's text keeps this one. The line, a boss bar's title, is
+# the map's glyphs a row after the other, MS_TEXT_MAP_ACROSS to a row, then its ring, and it doesn't matter where on the
+# screen it is drawn: how far along it a glyph is says which it is, its own pixels which of its corners, and the line's
+# colour where the minimap goes, 128 more for each offset: red the top bit, then the position (3 bits), the size (2)
+# and 01; green up; blue across. The shadow, a quarter as bright, has no top bit and is left out.
+TEXT_MAP_VERTEX = """
+const int MS_TEXT_MAP_ACROSS = 62;
+// what Minecraft moves the pen for a glyph, a glyph's width, and half the line's: 62 rows of 62, and the ring's 133
+const float MS_TEXT_MAP_ADVANCE = 3.0;
+const float MS_TEXT_MAP_CELL = 2.0;
+const float MS_TEXT_MAP_HALF = 5832.0;
+
+bool msTextMap(inout vec4 color, inout vec2 at) {
+    if (ProjMat[2][3] != 0.0) {
+        return false;
+    }
+    ivec2 texel = ivec2(floor(UV0 * vec2(textureSize(Sampler0, 0))));
+    ivec4 pixel = ivec4(round(texelFetch(Sampler0, texel, 0) * 255.0));
+    bool ring = pixel.a == 3 && pixel.r == 200 && pixel.g == 0 && pixel.b % 50 == 0;
+    int corner = ring ? pixel.b / 50 : pixel.a - 251;
+    if (corner < 0 || corner > 3) {
+        return false;
+    }
+    ivec2 end = ivec2(corner & 1, corner >> 1);
+    if (!ring && int(round(texelFetch(Sampler0, texel + 1 - 2 * end, 0).a * 255.0)) != 254 - corner) {
+        return false;
+    }
+    ivec3 c = ivec3(round(color.rgb * 255.0));
+    if (c.r < 128 || (c.r & 3) != 1) {
+        at = vec2(-100000.0);
+        return true;
+    }
+    color.rgb = vec3(1.0);
+    float width = 2.0 / ProjMat[0][0], height = -2.0 / ProjMat[1][1];
+    // the vertex's place on the map, in its pixels from the middle
+    vec2 place = vec2(end * 2 - 1) * 64.0 * MS_MINIMAP_REACH;
+    if (!ring) {
+        float along = at.x - (width / 2.0 - MS_TEXT_MAP_HALF) - float(end.x) * MS_TEXT_MAP_CELL;
+        int glyph = int(round(along / MS_TEXT_MAP_ADVANCE));
+        place = (vec2(glyph % MS_TEXT_MAP_ACROSS, glyph / MS_TEXT_MAP_ACROSS) + vec2(end) - float(MS_TEXT_MAP_ACROSS / 2)) * MS_TEXT_MAP_CELL;
+    }
+    float radius, side, scale;
+    vec2 centre = msRing((c.r >> 4) & 7, (c.r >> 2) & 3, float(c.g - 128), width, height, radius, side, scale);
+    centre.x += float(c.b - 128) * scale;
+    at = centre + place * radius / (64.0 * MS_MINIMAP_REACH);
+    return true;
 }
 """
 # The screen's size in GUI drawing, where the game gives no ScreenSize: 1080 high, as wide as the GUI's shape.
@@ -670,6 +727,7 @@ def patch(files, form):
         screen = "ScreenSize"
     added = MINIMAP_SIZES + SIDEBAR_VERTEX % {"width": SIDEBAR_WIDTH}
     added += ORBS_VERTEX % {"screen": ORBS_SCREEN_GUESS if screen == SCREEN_GUESS else screen}
+    added += TEXT_MAP_VERTEX
     moved = body.replace(POSITION, LIFT, 1)
     # after Sampler0, which the functions start by declaring
     sampler = "uniform sampler2D Sampler0;\n"

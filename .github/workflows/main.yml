@@ -211,8 +211,8 @@ jobs:
       - name: Upload to the run's draft release
         # the zips with their SHA1s, side by side; the full pack's job also brings run/noted.txt, and the
         # font sizes, animated mobs (build_mobs.py: their clips and hitboxes, for the plugin), posed NPCs' poses
-        # and tables (poses.py) and which grounds the minimap's shader reads (run/minimap.json, kept by hand: 2 is
-        # real colours), so the plugin sends none its players' pack can't draw
+        # and tables (poses.py) and what the minimap can be drawn from (run/minimap.json, minimap_font.py's: ground 2 is
+        # real colours, text the colours of its font), so the plugin sends none its players' pack can't draw
         run: |
           for file in *.zip; do
             sha1sum "$file" | cut -d ' ' -f 1 > "$file.sha1"
