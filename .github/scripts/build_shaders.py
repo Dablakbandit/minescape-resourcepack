@@ -301,7 +301,8 @@ SIDEBAR_WIDTH = 150
 # compass and its hitpoints, prayer, run and special attack orbs, each with its number, go round the
 # minimap's ring as OSRS has them, on its side away from the screen's edge. The plugin sets each one in a
 # slot of its own along the action bar, MS_ORBS_SLOT apart from the line's middle (the line measures 0),
-# the minimap's offset across already in it, and colours every glyph with what the shader needs to find
+# or, the minimap moved across, in one that says how far (MS_ORBS_MOVED), and colours every glyph with what the
+# shader needs to find
 # the minimap: in the top six bits of each channel, a mark (110), the minimap's position (MinimapCorner's
 # order), its size (MinimapSize's), the colour the glyph is drawn in (white, green, yellow, red), and
 # how far up it's been moved, 128 more; the low two bits are 11, so red's low four are never the sidebar's
@@ -326,6 +327,11 @@ SIDEBAR_WIDTH = 150
 # bit, two of the low eight's top bits under it, then how far up in fours, 32 more.
 ORBS_VERTEX = """
 const float MS_ORBS_SLOT = 512.0;
+// with the minimap moved across the orbs go in slots of their own instead, for them to be kept on the screen with it:
+// from here on, this far apart, five for each of the pixels it can be moved, right then left by 1, 2 and on to 120
+const float MS_ORBS_MOVED = 2560.0;
+const float MS_ORBS_MOVED_SLOT = 80.0;
+const int MS_ORBS_MOVES = 240;
 // XP drops: the first one's slot and how many client ticks one rises for; how far it rises; how far its top
 // is below the map's; how far from the ring it goes, and from the ring when the orbs are between
 const int MS_DROPS_FIRST = 8;
@@ -376,8 +382,12 @@ const float MS_ORBS_KEEP = 12.0;
 const float MS_ORBS_ROW_AT[5] = float[](11.0, 56.0, 97.0, 138.0, 179.0);
 const float MS_ORBS_ROW_WIDTH = 187.0;
 const float MS_ORBS_ROW_UP = 12.0;
-// the least from an orb's middle to the screen's edge, in GUI pixels
+// the least from the drops' start to the screen's edge, in GUI pixels
 const float MS_ORBS_EDGE = 9.0;
+// how far an orb's number reaches from its middle, its tab's shadow with it, and an orb's and the compass's half width
+const float MS_ORBS_TAB = 33.0;
+const float MS_ORBS_HALF = 8.0;
+const float MS_ORBS_COMPASS_HALF = 11.0;
 // white for the orbs, then OSRS's colours for a number, full to empty
 const vec3 MS_ORBS_COLOUR[4] = vec3[](vec3(255.0), vec3(0.0, 255.0, 0.0), vec3(255.0, 255.0, 0.0), vec3(255.0, 0.0, 0.0));
 
@@ -390,7 +400,8 @@ vec2 msRing(int corner, int size, float up, float width, float height, out float
     float edge = (halfSize + MS_MINIMAP_GAP) * height / 2.0;
     vec2 screen = %(screen)s;
     float gui = max(1.0, min(floor(screen.x / 320.0), floor(screen.y / 240.0)));
-    pixel = gui * height / screen.y;
+    // (never under 1: no scale past the automatic one can be chosen, and the screen's size may be a guess)
+    pixel = max(1.0, gui * height / screen.y);
     vec2 centre;
     if (corner >= 4) {
         side = corner == 4 ? -1.0 : 1.0;
@@ -401,6 +412,46 @@ vec2 msRing(int corner, int size, float up, float width, float height, out float
     }
     centre.y -= up * pixel;
     return centre;
+}
+
+// Where an orb's middle goes round the ring in a corner, and how far down (its last) the orbs are moved as a whole to
+// keep the compass below the screen's top, or up to keep the last orb above its bottom: moved, not turned, so the
+// spacing stays even and the tabs clear.
+vec3 msOrbsArc(int slot, vec2 centre, float radius, float side, float height) {
+    float bend = max(radius + MS_ORBS_OUT, MS_ORBS_FLATTEST);
+    float compassBend = bend + MS_ORBS_COMPASS_OUT - MS_ORBS_OUT;
+    // the arc's middle, so that it touches the ring level with the map's
+    vec2 hub = centre - vec2(side * (bend - radius - MS_ORBS_OUT), 0.0);
+    float step = max(2.0 * asin(MS_ORBS_APART / 2.0 / bend), radians(MS_ORBS_OSRS_STEP));
+    float compassStep = max(2.0 * asin(MS_ORBS_COMPASS_APART / 2.0 / bend), radians(MS_ORBS_OSRS_COMPASS_STEP));
+    float first = radians(MS_ORBS_MIDDLE_ANGLE) - 1.5 * step;
+    float angle = slot == 0 ? first - compassStep : first + float(slot - 1) * step;
+    vec2 middle = hub + (slot == 0 ? compassBend : bend) * vec2(side * cos(angle), sin(angle));
+    float top = hub.y + compassBend * sin(first - compassStep), bottom = hub.y + bend * sin(first + 3.0 * step);
+    float down = max(0.0, MS_ORBS_KEEP - top);
+    down -= max(0.0, bottom + down - height + MS_ORBS_KEEP);
+    return vec3(middle.x, middle.y + down, down);
+}
+
+// How far across the orbs in a corner are moved, as a whole too: off the ring, where moving them down or up took them
+// into it, then on to the screen, their numbers with them. The tracker and drops, past them, go as far; what is left of
+// a step is in their glyphs' places, so they stop that much (`rest`) before the edge the orbs stop at.
+float msOrbsAcross(vec2 centre, float radius, float side, float width, float height, float rest) {
+    float off = 0.0, least = 100000.0, most = -100000.0;
+    for (int slot = 0; slot < 5; slot++) {
+        vec3 middle = msOrbsArc(slot, centre, radius, side, height);
+        float clear = radius + (slot == 0 ? MS_ORBS_COMPASS_OUT : MS_ORBS_OUT), level = middle.y - centre.y;
+        if (middle.z != 0.0 && abs(level) < clear) {
+            off = max(off, sqrt(clear * clear - level * level) - side * (middle.x - centre.x));
+        }
+        float reach = slot == 0 ? MS_ORBS_COMPASS_HALF : MS_ORBS_HALF, tab = slot == 0 ? reach : MS_ORBS_TAB;
+        least = min(least, middle.x - (side > 0.0 ? reach : tab));
+        most = max(most, middle.x + (side > 0.0 ? tab : reach));
+    }
+    float across = side * off;
+    across += max(0.0, 1.0 + (side > 0.0 ? rest : 0.0) - least - across);
+    across -= max(0.0, most + across - width + 1.0 + (side > 0.0 ? 0.0 : rest));
+    return across;
 }
 
 vec2 msOrbs(inout vec4 color, vec2 at) {
@@ -437,6 +488,13 @@ vec2 msOrbs(inout vec4 color, vec2 at) {
     int low = (info.g & 3) << 6 | info.b;
     float up = nudged ? float((low & 63) - 32) * 4.0 : float(low - 128);
     int slot = int(round((at.x - width / 2.0) / MS_ORBS_SLOT));
+    float slotMiddle = float(slot) * MS_ORBS_SLOT, across = 0.0;
+    int moved = int(round((at.x - width / 2.0 - MS_ORBS_MOVED) / MS_ORBS_MOVED_SLOT));
+    if (mark == 6 && moved >= 0 && moved < 5 * MS_ORBS_MOVES) {
+        slotMiddle = MS_ORBS_MOVED + float(moved) * MS_ORBS_MOVED_SLOT;
+        slot = moved %% 5;
+        across = float(moved / 10 + 1) * (moved / 5 %% 2 == 0 ? 1.0 : -1.0);
+    }
     int last = tracker ? MS_DROPS_FIRST + MS_TRACKER_SIZES * MS_DROPS_STEPS : drop ? MS_DROPS_FIRST + MS_TRACKER_SIZES * MS_DROPS_LIFE : 5;
     if (slot < (tracker || drop ? MS_DROPS_FIRST : 0) || slot >= last) {
         return vec2(0.0);
@@ -448,14 +506,21 @@ vec2 msOrbs(inout vec4 color, vec2 at) {
     float radius, side, pixel;
     vec2 centre = msRing(corner, size, up, width, height, radius, side, pixel);
     bool bottom = corner >= 2;
-    // the glyph's place in its slot, the minimap's offset across with it
-    vec2 inSlot = at - vec2(width / 2.0 + float(slot) * MS_ORBS_SLOT, row + MS_ORBS_MIDDLE);
+    centre.x += across * pixel;
+    // the glyph's place in its slot
+    vec2 inSlot = at - vec2(width / 2.0 + slotMiddle, row + MS_ORBS_MIDDLE);
 
     if (tracker || drop) {
         float away = corner == 0 || corner == 3 || corner == 5 ? 1.0 : -1.0;
         bool orbs = (colour & 1) != 0;
         float top = centre.y - radius;
         float scale = 1.0 + 0.5 * float(tracker ? (slot - MS_DROPS_FIRST) %% MS_TRACKER_SIZES : (slot - MS_DROPS_FIRST) / MS_DROPS_LIFE);
+        if (corner < 6) {
+            // the minimap's offset across, but for the rest of a step in the glyphs' places, which only takes them away
+            // from the side they reach out to
+            int steps = tracker ? (slot - MS_DROPS_FIRST) / MS_TRACKER_SIZES : nudged ? (mark >> 2) << 2 | low >> 6 : 0;
+            centre.x += float(steps > (away > 0.0 ? 4 : 3) ? steps - MS_DROPS_STEPS : steps) * MS_DROPS_STEP * pixel;
+        }
         float x, end;
         bool tracked = tracker || (colour & 2) != 0;
         // whether the drops end above the map, the tracker then over their end and not they under it
@@ -468,13 +533,13 @@ vec2 msOrbs(inout vec4 color, vec2 at) {
             end = top - (orbs ? MS_DROPS_OVER_ORBS : MS_DROPS_GAP) - MS_DROPS_RISE;
         } else {
             x = centre.x + away * (radius + (orbs ? MS_DROPS_PAST_ORBS : MS_DROPS_GAP));
+            if (orbs) {
+                x += msOrbsAcross(centre, radius, away, width, height, MS_DROPS_STEP);
+            }
             end = bottom ? top - MS_DROPS_RISE : top + MS_DROPS_BELOW_TOP;
         }
         if (corner < 6) {
-            // the whole tracker on the screen, the drops under it with it, wherever the minimap's been moved: the
-            // rest of a step, in the glyphs' places, only takes them away from the side they reach out to
-            int steps = tracker ? (slot - MS_DROPS_FIRST) / MS_TRACKER_SIZES : nudged ? (mark >> 2) << 2 | low >> 6 : 0;
-            x += float(steps > (away > 0.0 ? 4 : 3) ? steps - MS_DROPS_STEPS : steps) * MS_DROPS_STEP;
+            // the whole tracker on the screen, the drops under it with it, wherever the minimap's been moved
             float wide = tracked || nudged ? MS_TRACKER_WIDTH * scale + MS_TRACKER_CORNER : MS_ORBS_EDGE;
             float inner = MS_ORBS_EDGE + MS_DROPS_STEP;
             x = clamp(x, away < 0.0 ? wide : inner, away > 0.0 ? width - wide : width - inner);
@@ -499,25 +564,14 @@ vec2 msOrbs(inout vec4 color, vec2 at) {
     if (corner >= 4) {
         // the row's end away from the hotbar, kept on the screen
         float end = clamp(centre.x + side * MS_ORBS_ROW_WIDTH / 2.0, side > 0.0 ? MS_ORBS_ROW_WIDTH + 4.0 : 4.0, side > 0.0 ? width - 4.0 : width - MS_ORBS_ROW_WIDTH - 4.0);
-        middle = vec2(end - side * MS_ORBS_ROW_AT[slot], centre.y - radius - MS_ORBS_ROW_UP);
+        float above = centre.y - radius - MS_ORBS_ROW_UP, under = centre.y + radius + MS_ORBS_ROW_UP;
+        // under the map where it's been moved up too far for them over it
+        middle = vec2(end - side * MS_ORBS_ROW_AT[slot], above < MS_ORBS_KEEP && under <= height - MS_ORBS_KEEP ? under : above);
     } else {
-        float bend = max(radius + MS_ORBS_OUT, MS_ORBS_FLATTEST);
-        float compassBend = bend + MS_ORBS_COMPASS_OUT - MS_ORBS_OUT;
-        // the arc's middle, so that it touches the ring level with the map's
-        vec2 hub = centre - vec2(side * (bend - radius - MS_ORBS_OUT), 0.0);
-        float step = max(2.0 * asin(MS_ORBS_APART / 2.0 / bend), radians(MS_ORBS_OSRS_STEP));
-        float compassStep = max(2.0 * asin(MS_ORBS_COMPASS_APART / 2.0 / bend), radians(MS_ORBS_OSRS_COMPASS_STEP));
-        float first = radians(MS_ORBS_MIDDLE_ANGLE) - 1.5 * step;
-        float angle = slot == 0 ? first - compassStep : first + float(slot - 1) * step;
-        middle = hub + (slot == 0 ? compassBend : bend) * vec2(side * cos(angle), sin(angle));
-        // moved down as a whole as far as keeps the compass below the screen's top, or up as far as keeps the
-        // last orb above its bottom: moved, not turned, so the spacing stays even and the tabs clear
-        float top = hub.y + compassBend * sin(first - compassStep), bottom = hub.y + bend * sin(first + 3.0 * step);
-        float shift = max(0.0, MS_ORBS_KEEP - top);
-        shift -= max(0.0, bottom + shift - height + MS_ORBS_KEEP);
-        middle.y += shift;
+        middle = msOrbsArc(slot, centre, radius, side, height).xy;
+        middle.x += msOrbsAcross(centre, radius, side, width, height, 0.0);
     }
-    middle = clamp(middle, vec2(MS_ORBS_EDGE), vec2(width, height) - MS_ORBS_EDGE);
+    middle.y = clamp(middle.y, MS_ORBS_KEEP, height - MS_ORBS_KEEP);
     return middle + inSlot - at;
 }
 """
