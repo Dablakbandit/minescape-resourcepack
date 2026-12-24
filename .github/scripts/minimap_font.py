@@ -19,12 +19,13 @@ import os
 from PIL import Image
 
 PALETTE = (
-    "000000 101010 ffffff ff0000 ffff00 00ff00 ff7f00 3399ff 2a2218 808080 553f23 2d54a2 305d07 274806 14110e faebae "
-    "3e6031 797161 1a3a7a 743951 23bd29 50504d dfcf8d 38250c 322e28 8c9738 49433c b7bfc2 486915 2e3f06 37530a 8c2930 "
-    "7b7136 e3271d 753099 5f584a 216f77 9fb041 383a35 45ed71 ab5c24 6b532c 412f12 20385f bd9a66 4e6866 a47e51 259724 "
-    "5f7b22 67625d 4c87a4 998663 8a816e caab1a 234380 b1a57c 2f4d77 27323e 3b5770 b063a1 dcad8d 758d2d 1c3603 ab20a1"
+    "000000 101010 ffffff ff0000 ffff00 00ff00 ff7f00 3399ff 2a2218 808080 553f23 2d54a2 305d07 274806 999999 faebae "
+    "3e6031 797161 1a3a7a 743951 23bd29 50504d dfcf8d 38250c 322e28 8c9738 49433c b7bfc2 486915 8a8adc 3f6edc 8c2930 "
+    "7b7136 e3271d 753099 5f584a 216f77 9fb041 383a35 45ed71 ab5c24 6b532c d87f33 20385f bd9a66 4e6866 a47e51 259724 "
+    "5f7b22 67625d 4c87a4 998663 8a816e caab1a 6699d8 b1a57c 2f4d77 27323e b40000 b063a1 dcad8d 758d2d 1c3603 ab20a1"
 ).split()
-# MineScape's ground with its shades, clustered, after the colours the map's marks, its frame and nothing are drawn in
+# MineScape's ground with its shades, clustered, after the colours the map's marks, its frame and nothing are drawn in and with
+# six its icons need (999999 8a8adc 3f6edc 6699d8 d87f33 b40000): without, a quest's pale blue star went into its grey disc
 FIRST, FIRST_COUNT, SECOND = 0x4E00, 20992, 0xAC00
 SKIP, RING = 0xE000, 0xE100
 # how many glyphs a row of the map holds, a glyph's width, and how many glyphs across the texture
