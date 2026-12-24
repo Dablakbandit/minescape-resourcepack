@@ -40,6 +40,8 @@ const float HEAD_ITEM = 0.625 / 16.0;
 const mat3 GUI_TURN = mat3(1.0, 0.0, 0.0, 0.0, 0.8660254, 0.5, 0.0, -0.5, 0.8660254)
     * mat3(0.70710678, 0.0, -0.70710678, 0.0, 1.0, 0.0, 0.70710678, 0.0, 0.70710678);
 const mat3 SLOT_FLIP = mat3(1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0);
+// where 26.3's tilted cubes' own axes point (build_mobs.py's TILT, a cube's x, y and z): each leans 35 degrees up
+const mat3 TILTED_AXES = mat3(0.70710678, 0.57735027, -0.40824829, -0.70710678, 0.57735027, -0.40824829, 0.0, 0.57735027, 0.81649658);
 // the biggest gui scale a slot is looked for at (a slot is 16 pixels of the atlas a gui scale)
 const int MOST_GUI_SCALE = 16;
 
@@ -336,11 +338,16 @@ void stitch_vertex(inout StitchVertex v) {
     } else {
         // upright, turned about the vertical: the turn that takes the tilted face's rest normal to its drawn one and
         // the model's up to the world's, at the head display's scale; always, to untilt it
-        // Minecraft gives a face the normal of the axis nearest its own, which the tilt keeps level
+        // Minecraft gives a face the normal of the axis nearest its own, which the tilt keeps level; Sodium gives it
+        // its own, along one of its tilted cube's axes (which, its record says: a sliver's corners are too rough to),
+        // and those all lean: how far up or down the drawn one points (0.577, or 0 for Minecraft's) says which it is
         vec3 n = sgn * cross(t[1] - t[0], t[3] - t[0]);
         vec3 a = abs(n);
         vec3 snapped = a.x >= a.z && a.x >= a.y ? vec3(sign(n.x), 0.0, 0.0) : a.z >= a.y ? vec3(0.0, 0.0, sign(n.z)) : vec3(0.0, sign(n.y), 0.0);
-        turn = frame(normalize(v.normal), stitch_up()) * transpose(frame(snapped, vec3(0.0, 1.0, 0.0)));
+        vec3 drawn = normalize(v.normal);
+        int side = record(origin, size, at).b;
+        vec3 still = abs(dot(drawn, stitch_up())) < 0.29 ? snapped : (side & 1) != 0 ? -TILTED_AXES[side >> 1] : TILTED_AXES[side >> 1];
+        turn = frame(drawn, stitch_up()) * transpose(frame(still, vec3(0.0, 1.0, 0.0)));
         scale = HEAD_ITEM * float(number(texel(origin + ivec2(4, header)))) / 4096.0;
         here = t[k];
     }
