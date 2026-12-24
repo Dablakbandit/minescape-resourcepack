@@ -267,6 +267,8 @@ vec3 decode_corner(vec4 t) {
 // A box's faces come in one of two orders: east, west, down, up, north, south (1.18.2), or down, up,
 // west, north, east, south (later releases). Where the two disagree, the faces they name sit in
 // texture columns that don't overlap, so a corner's own column says which order this is.
+// Sodium draws the boxes itself, as the later releases do but with east and west the other way about, which the
+// column says too (trace_card()).
 const int LATER_ORDER[6] = int[](2, 3, 1, 4, 0, 5);
 
 // whether a point inside a face sits in that face's column of its box's texture layout: faces east,
@@ -368,6 +370,10 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
     float bw = box == 1 ? 8.0 : 4.0;
     float rel = u - (box == 3 ? 0.0 : (box == 1 ? 16.0 : 40.0));
     int face = in_face_column(k, rel, bw, 4.0) ? k : LATER_ORDER[k];
+    // Sodium's order: a side that isn't in its own column is the other one (taken for it, the model turned its back)
+    if (face < 2 && !in_face_column(face, rel, bw, 4.0)) {
+        face = 1 - face;
+    }
     // a mirrored box (the left limbs) lists its corners backwards
     float g = face == 2 ? 16.0 : 20.0;
     float i = face == 2 ? 20.0 : (face == 3 ? 16.0 : 32.0);
