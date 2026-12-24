@@ -47,6 +47,9 @@ Written (git-ignored):
     assets/ms/models/count/                              the count face's models and the copies
     assets/minecraft/items/leather_horse_armor.json      the 1.21.4 item definition (and the upgrader's other
                                                          definitions get the count face in a screen too)
+    shader_slot_layers/assets/minecraft/items/leather_horse_armor.json
+                                                         the same for clients from 1.21.6, with a player head's
+                                                         carrier (HEAD_CARRIED) drawing the head itself
     assets/minecraft/textures/item/custom/count.png      the count face's markers
 """
 import json, math, os, shutil, sys
@@ -600,6 +603,8 @@ def items():
                 fallback = dict(fallback, entries=[e for e in fallback.get("entries", []) if "ms:count/" not in json.dumps(e)])
         write_json(path, {"model": {"type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data",
                                     "fallback": fallback, "entries": entries}})
+        if material == ITEM:
+            head_carrier(fallback, entries)
         print("%s: %d in the item definition" % (material, len(entries)))
     screen_count_faces(set(sources))
     # the flat and 3D copies are for the packs before 1.21.4
@@ -614,14 +619,39 @@ def items():
 BLOCK_ICONS = {"potato": 1000000, "carrot": 2000000, "oxeye_daisy": 3000000}
 CARRIER = "paper"
 # A player head likewise, but its look is the skin its stack names, which the head model draws whatever item the stack
-# is: the plugin sends one with slot text as this, an item MineScape has no other use for, at number 1 (ItemCount's
-# HEAD_CARRIER). A definition of its own, as 1.21.4 and 1.21.5 don't know "player_head" and drop the file whole; only
-# clients from 1.21.6 are ever sent it. "transformation" is what 26.1 moved out of the model into the definition (its
+# is: the plugin sends one with slot text as leather horse armour at this number (ItemCount's HEAD_CARRIED), whose model
+# in leather_horse_armor.json, an icon of a head, only clients that are never sent it have. 1.21.4 and 1.21.5 don't know
+# "player_head" and would drop the whole definition, every item's with it, so only an overlay for clients from 1.21.6,
+# who alone are ever sent it, has it. "transformation" is what 26.1 moved out of the model into the definition (its
 # own player_head.json's); older releases put the head there themselves and don't read it.
-HEAD_CARRIER = "rabbit_hide"
+HEAD_CARRIED = 5793
+# RETIRED, never to be used for anything else: rabbit hide number 1, what the plugin of 24 December 2026 sends such a
+# head as. Kept for servers still on it.
+OLD_HEAD_CARRIER = "rabbit_hide"
 HEAD_MODEL = {"type": "minecraft:special", "base": "minecraft:item/template_skull", "model": {"type": "minecraft:player_head"},
               "transformation": {"left_rotation": [1.0, 0.0, 0.0, 0.0], "right_rotation": [0.0, 0.0, 0.0, 1.0],
                                  "scale": [1.0, 1.0, 1.0], "translation": [0.5, 0.0, 0.5]}}
+
+
+def in_screen(model):
+    """A model with the count face over it in a screen, alone anywhere else."""
+    count = {"type": "minecraft:model", "model": "ms:count/overlay",
+             "tints": [{"type": "minecraft:dye", "default": UNDYED}]}
+    return {"type": "minecraft:select", "property": "minecraft:display_context",
+            "cases": [{"when": "gui", "model": {"type": "minecraft:composite", "models": [model, count]}}],
+            "fallback": model}
+
+
+def head_carrier(fallback, entries):
+    """Leather horse armour's definition again for clients from 1.21.6 (HEAD_CARRIED), in the overlay that already is
+    theirs alone, for the same slot text: the head from the stack's skin, which no dye tints, in place of its icon."""
+    import build_shaders
+    if not any(e["threshold"] == HEAD_CARRIED for e in entries):
+        raise SystemExit("leather_horse_armor.json has no number %d, a player head's carrier" % HEAD_CARRIED)
+    entries = [dict(e, model=in_screen(HEAD_MODEL)) if e["threshold"] == HEAD_CARRIED else e for e in entries]
+    write_json(os.path.join(ROOT, build_shaders.SLOT_OVERLAY, "assets", "minecraft", "items", ITEM + ".json"),
+               {"model": {"type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data",
+                          "fallback": fallback, "entries": entries}}, compact=True)
 
 
 def screen_count_faces(done):
@@ -630,14 +660,6 @@ def screen_count_faces(done):
     SlotText, for clients from 1.21.6, which sends these with a dye in their display tag: ViaVersion hands it to the
     client as dyed_color whatever the item). Never dyed, it draws nothing. A block item's icons go onto CARRIER
     (BLOCK_ICONS). Only from 1.21.4, the item definitions: before it these items have no count face."""
-    count = {"type": "minecraft:model", "model": "ms:count/overlay",
-             "tints": [{"type": "minecraft:dye", "default": UNDYED}]}
-
-    def in_screen(model):
-        return {"type": "minecraft:select", "property": "minecraft:display_context",
-                "cases": [{"when": "gui", "model": {"type": "minecraft:composite", "models": [model, count]}}],
-                "fallback": model}
-
     wrapped, carried, oversized = 0, [], False
     for name in sorted(os.listdir(ITEMS)):
         material = name[:-len(".json")]
@@ -662,9 +684,9 @@ def screen_count_faces(done):
     if oversized:
         carrier["oversized_in_gui"] = True
     write_json(os.path.join(ITEMS, CARRIER + ".json"), carrier)
-    write_json(os.path.join(ITEMS, HEAD_CARRIER + ".json"), {"model": {
+    write_json(os.path.join(ITEMS, OLD_HEAD_CARRIER + ".json"), {"model": {
         "type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data",
-        "fallback": {"type": "minecraft:model", "model": "minecraft:item/" + HEAD_CARRIER},
+        "fallback": {"type": "minecraft:model", "model": "minecraft:item/" + OLD_HEAD_CARRIER},
         "entries": [{"threshold": 1, "model": in_screen(HEAD_MODEL)}]}})
     print("%d other items with a count face in a screen; %d block item icons on %s" % (wrapped, len(carried), CARRIER))
 
