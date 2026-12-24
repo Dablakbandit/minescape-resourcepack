@@ -2,13 +2,16 @@
 // starts with these four colours, and wherever they are in the world this draws them in a corner of the screen,
 // turned with the camera. Maps are their own 128 x 128 texture, whose corners are the quad's uvs. There are three
 // (PlayerMinimap's layers), each drawn a little in front of the one before: the ground and the ring, OSRS's icons,
-// then the dots, the hint arrow and the player, so the dots stay over the icons. Stitch weaves it into Minecraft's
+// then the dots, the hint arrow and the player, so the dots stay over the icons. The ground may come in its real
+// colours instead, as four maps drawn as one, a quarter of it each (msMinimapGround in the fragment stitch). Stitch weaves it into Minecraft's
 // text shader for every release, and into a shader pack's text programs with the Stitch mod; in a shadow pass,
 // which has no screen, the maps are left out.
 // The colours are the map palette's fire and ice in two brightnesses, nothing a drawn map has in a row; the
-// third's red says which layer: the ground, the icons or the dots.
+// third's red says which layer: the ground, the icons or the dots; or its blue, a quarter of the ground in its real
+// colours: north west, north east, south west, south east.
 const ivec3 MS_MINIMAP_MARK[4] = ivec3[](ivec3(255, 0, 0), ivec3(160, 160, 255), ivec3(180, 0, 0), ivec3(84, 84, 135));
 const int MS_MINIMAP_LAYER[3] = int[](180, 220, 135);
+const ivec3 MS_MINIMAP_QUARTER[4] = ivec3[](ivec3(112, 112, 180), ivec3(138, 138, 220), ivec3(160, 160, 255), ivec3(84, 84, 135));
 // Half the map's height on screen, as a player chooses it, and its gap from the corner, in clip space
 // (half the screen is 1), and how far past the map's own 64 pixels the frame round it reaches.
 const float MS_MINIMAP_SIZE = 0.3;
@@ -39,7 +42,7 @@ const int MS_MINIMAP_OFFSET_X = 7;
 const int MS_MINIMAP_OFFSET_Y = 11;
 const int MS_MINIMAP_DIGIT[4] = int[](180, 220, 255, 135);
 
-// Which of the minimap's maps this is, or -1 for none.
+// Which of the minimap's maps this is, the quarters of the ground 3 to 6, or -1 for none.
 int msMinimapLayer() {
     if (stitch_texture_size() != ivec2(128)) {
         return -1;
@@ -53,6 +56,11 @@ int msMinimapLayer() {
     for (int layer = 0; layer < 3; layer++) {
         if (third == ivec3(MS_MINIMAP_LAYER[layer], 0, 0)) {
             return layer;
+        }
+    }
+    for (int quarter = 0; quarter < 4; quarter++) {
+        if (third == MS_MINIMAP_QUARTER[quarter]) {
+            return 3 + quarter;
         }
     }
     return -1;
@@ -126,7 +134,7 @@ void stitch_vertex(inout StitchVertex v) {
 #if defined(STITCH_HAS_SCREEN_POSITION) && defined(STITCH_HAS_VIEW_ROTATION)
     vec2 msCorner = v.uv - 0.5;
     msMinimap = vec3(msCorner * 132.0, msMinimapTurn() + 32.0 * float(msLayer));
-    stitch_set_screen_position(msMinimapPosition(msCorner), float(msLayer));
+    stitch_set_screen_position(msMinimapPosition(msCorner), msLayer > 2 ? 0.0 : float(msLayer));
     // fully lit under a shader pack, whatever is round the frames (Minecraft's own shader draws it unlit)
     v.color = vec4(1.0);
     v.light = ivec2(240);

@@ -210,8 +210,9 @@ jobs:
 
       - name: Upload to the run's draft release
         # the zips with their SHA1s, side by side; the full pack's job also brings run/noted.txt, and the
-        # font sizes, animated mobs (build_mobs.py: their clips and hitboxes, for the plugin) and posed NPCs' poses
-        # and tables (poses.py)
+        # font sizes, animated mobs (build_mobs.py: their clips and hitboxes, for the plugin), posed NPCs' poses
+        # and tables (poses.py) and which grounds the minimap's shader reads (run/minimap.json, kept by hand: 2 is
+        # real colours), so the plugin sends none its players' pack can't draw
         run: |
           for file in *.zip; do
             sha1sum "$file" | cut -d ' ' -f 1 > "$file.sha1"
@@ -222,7 +223,8 @@ jobs:
             sha1sum run/mobs.json | cut -d ' ' -f 1 > run/mobs.json.sha1
             sha1sum run/frame_bounds.json | cut -d ' ' -f 1 > run/frame_bounds.json.sha1
             sha1sum run/poses.json | cut -d ' ' -f 1 > run/poses.json.sha1
-            files+=(run/noted.txt run/fonts.json run/fonts.json.sha1 run/mobs.json run/mobs.json.sha1 run/frame_bounds.json run/frame_bounds.json.sha1 run/poses.json run/poses.json.sha1)
+            sha1sum run/minimap.json | cut -d ' ' -f 1 > run/minimap.json.sha1
+            files+=(run/noted.txt run/fonts.json run/fonts.json.sha1 run/mobs.json run/mobs.json.sha1 run/frame_bounds.json run/frame_bounds.json.sha1 run/poses.json run/poses.json.sha1 run/minimap.json run/minimap.json.sha1)
           fi
           # the full pack's job made the draft as it began; wait for it no more than five minutes
           for i in $(seq 60); do gh release view "$DRAFT" >/dev/null 2>&1 && break; sleep 5; done
@@ -300,7 +302,7 @@ jobs:
         # item's noted icon) and the font sizes, mobs, frame bounds and poses
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.public_release == 'true'
         run: |
-          gh release download patreon -p 'patreon*.zip' -p '20*.zip' -p '21*.zip' -p 'fonts.json*' -p 'mobs.json*' -p 'frame_bounds.json*' -p 'poses.json*' -p 'noted.txt'
+          gh release download patreon -p 'patreon*.zip' -p '20*.zip' -p '21*.zip' -p 'fonts.json*' -p 'mobs.json*' -p 'frame_bounds.json*' -p 'poses.json*' -p 'minimap.json*' -p 'noted.txt'
           for file in $BEDROCK_FILES; do gh release download patreon -p "$file" -p "$file.sha1"; done
 
       - name: Rename files for public release
@@ -327,7 +329,7 @@ jobs:
           gh release create resourcepack --title Resourcepack --notes '' --latest
           bedrock=()
           for file in $BEDROCK_FILES; do bedrock+=("$file" "$file.sha1"); done
-          ls resourcepack*.zip resourcepack*.zip.sha1 noted.txt fonts.json fonts.json.sha1 mobs.json mobs.json.sha1 frame_bounds.json frame_bounds.json.sha1 poses.json poses.json.sha1 "${bedrock[@]}" | xargs -P 8 -I{} gh release upload resourcepack {}
+          ls resourcepack*.zip resourcepack*.zip.sha1 noted.txt fonts.json fonts.json.sha1 mobs.json mobs.json.sha1 frame_bounds.json frame_bounds.json.sha1 poses.json poses.json.sha1 minimap.json minimap.json.sha1 "${bedrock[@]}" | xargs -P 8 -I{} gh release upload resourcepack {}
 
       - name: Update pack on server
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.public_release == 'true'
