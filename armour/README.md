@@ -265,7 +265,7 @@ has a **`cape`** folder with up to three groups, and the locked **player (refere
 | Group | Its pivot | In game |
 |---|---|---|
 | `shoulders` | `0 24 0` | fixed to the body: the yoke and top of a cape, a bag, a pack |
-| `swing` | the hinge, where it meets the shoulders | turns back about the hinge, about 4° standing and up to about 43° at full stride, back to rest as the legs cross (and sitting) but kept out between steps by a sprinting player, and sways a few degrees side to side with each step, with a faint breeze standing still |
+| `swing` | the hinge, where it meets the shoulders | turns back about the hinge, about 4° standing and up to about 43° at full stride, back to rest as the legs cross (and sitting) but kept out between steps by a walking or sprinting player, and sways a few degrees side to side with each step, with a faint breeze standing still |
 | `flap` | on the spine, at the wings' root | wings: each side turns back about the upright through the pivot, the sides opposite, about 14° standing and up to about 32° walking, about once every 1.6 s. Never forward into the body |
 
 ![Capes in Blockbench: the fire cape, the cooking cape (t) and wings](readme/capes_blockbench.png)
