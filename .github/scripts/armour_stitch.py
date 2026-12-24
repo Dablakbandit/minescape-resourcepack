@@ -154,7 +154,7 @@ void torso(int shape, vec2 uv, inout StitchVertex v) {
 
 // The item's tile from its dye, or 0 (the plain look) for leather MineScape doesn't define. Layout 1 is
 // worn armour's, with the gloves or amulet worn beside it in place of a count; layout 2 the same, its
-// wearer crouching (worn boots carry it for their cape); layout 3 a posed wearer's (poses.py). The tile is
+// wearer crouching, or sprinting (worn boots carry it for their cape: worn_sprinting); layout 3 a posed wearer's (poses.py). The tile is
 // eight bits in every layout: bit 21 is low_detail()'s in layouts 0 to 2, the pose's in layout 3.
 int item_tile(vec4 color) {
     ivec3 c = ivec3(round(color.rgb * 255.0));
@@ -174,13 +174,18 @@ bool low_detail(vec4 color) {
     return dye != UNDYED && (dye >> 22) <= 2 && ((dye >> 21) & 1) != 0;
 }
 
-// The dye's layout as worn armour's: 1 worn, 2 worn and crouching, 0 anything else (leather never dyed,
+// The dye's layout as worn armour's: 1 worn, 2 worn and crouching or sprinting, 0 anything else (leather never dyed,
 // 0xA06540, reads as 2 but is none).
 int worn_layout(vec4 color) {
     ivec3 c = ivec3(round(color.rgb * 255.0));
     int dye = c.r << 16 | c.g << 8 | c.b;
     int kind = dye >> 22;
     return dye != UNDYED && (kind == 1 || kind == 2) ? kind : 0;
+}
+
+// Whether a layout 2 wearer is sprinting (the bit an item's frame has: ItemCount.SPRINTING), not crouching.
+bool worn_sprinting(vec4 color) {
+    return worn_layout(color) == 2 && (int(round(color.g * 255.0)) & 16) != 0;
 }
 
 // What worn armour's dye carries (its low twelve bits, the item's number, in layout 1): a chestplate's
@@ -392,7 +397,8 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
     }
     tint = vec4(stitch_texel_fetch(ivec2(column, top + 2 + kind)).rgb, 1.0);
     // a crouching wearer's (the boots' dye, layout 2): its cape is traced on the leaning body
-    bool crouching = cape >= 0 && worn_layout(v.color) == 2;
+    bool sprinting = cape >= 0 && worn_sprinting(v.color);
+    bool crouching = cape >= 0 && worn_layout(v.color) == 2 && !sprinting;
     v.color = vec4(1.0, 1.0, 1.0, v.color.a);
     // a cape's rows from the model's first (its fixed ones, then its swinging ones)
     int row = cape >= 0 ? model : model + part - 1;
@@ -412,9 +418,9 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
     float sphere = stitch_texel_fetch(ivec2(2, row)).r * 255.0 / 4.0;
     vec3 up = stitch_up();
     // an amulet's (kind 6) is drawn nearer the eye (AMULET_PULL); a cape's (kind 7) takes the world's up,
-    // and bit 30 if its wearer is crouching; its look's records (armour_models.traced: the table's rows
+    // bit 30 if its wearer is crouching and bit 31 if sprinting; its look's records (armour_models.traced: the table's rows
     // top + 4 and 5), where its faces are
-    rt_info = ivec4(cape >= 0 ? 7 : (amulet >= 0 ? 6 : 1), row, cape >= 0 ? pack_unit(up) | (crouching ? 1 << 30 : 0) : face / 2,
+    rt_info = ivec4(cape >= 0 ? 7 : (amulet >= 0 ? 6 : 1), row, cape >= 0 ? pack_unit(up) | (crouching ? 1 << 30 : 0) | (sprinting ? 1 << 31 : 0) : face / 2,
                     u24(stitch_texel_fetch(ivec2(column, top + 4 + kind))));
     // lit from above: the fragment shades the model itself
     v.normal = up;
@@ -819,13 +825,16 @@ void trace_row(int row, int look, vec3 origin, vec3 dir, vec4 clip, inout Hit h)
 // swing, CAPE_SWING_MOST more at most: clear of the trailing leg at every point of a walk or a sprint, and never up
 // to level, crouching too (43 degrees, on a body leant 29). Where the legs cross, nothing says whether the wearer
 // moves or stands, so there it is back at rest: CAPE_EASE rounds the turn there, and CAPE_SWING_ROUND the one at the
-// most. It rolls a little to the side with each step too (CAPE_SWAY a radian of the legs' swing, one way then the
+// most. A sprinting wearer's boots say so, and the cape stays out: at its most at each end of a stride, as walking, and
+// only CAPE_SPRINT_DIP in from it where the legs (CAPE_STRIDE at most, a sprint's) cross. It rolls a little to the side with each step too (CAPE_SWAY a radian of the legs' swing, one way then the
 // other), and by CAPE_BREEZE either way, once every CAPE_BREEZE_SECONDS, standing still.
 const float CAPE_REST = 0.07;
 const float CAPE_SWING = 0.9;
 const float CAPE_SWING_MOST = 0.68;
 const float CAPE_EASE = 0.3;
 const float CAPE_SWING_ROUND = 0.12;
+const float CAPE_SPRINT_DIP = 0.14;
+const float CAPE_STRIDE = 1.4;
 const float CAPE_SWAY = 0.12;
 const float CAPE_BREEZE = 0.025;
 const float CAPE_BREEZE_SECONDS = 3.0;
@@ -847,6 +856,12 @@ float cape_back(float walk) {
     float x = CAPE_SWING * (sqrt(walk * walk + CAPE_EASE * CAPE_EASE) - CAPE_EASE);
     float over = clamp(x - CAPE_SWING_MOST + CAPE_SWING_ROUND, 0.0, 2.0 * CAPE_SWING_ROUND);
     return CAPE_REST + min(x, CAPE_SWING_MOST + CAPE_SWING_ROUND) - over * over / (4.0 * CAPE_SWING_ROUND);
+}
+
+// as cape_back, sprinting: even in time, as the legs swing by a cosine
+float cape_back_sprint(float walk) {
+    float reach = min(walk * walk / (CAPE_STRIDE * CAPE_STRIDE), 1.0);
+    return CAPE_REST + CAPE_SWING_MOST - CAPE_SPRINT_DIP * (1.0 - reach);
 }
 
 // p turned about x by a, y towards z
@@ -1028,6 +1043,7 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     vec3 dir = mi * (f.position - eyeP);
     int n = rt_info.z & 0x3FFFFFFF;
     bool crouching = (rt_info.z & (1 << 30)) != 0;
+    bool sprinting = (rt_info.z & (1 << 31)) != 0;
     vec3 up = vec3(float((n >> 20) & 1023), float((n >> 10) & 1023), float(n & 1023)) / 1023.0 * 2.0 - 1.0;
     vec3 x = normalize(m[0]);
     vec3 down = -up + dot(up, x) * x;
@@ -1063,7 +1079,7 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     float stride = sitting || abs(swing) > 1.5 ? 0.0 : swing;
     float walk = clamp(stride, -0.9, 0.9);
     float seconds = stitch_game_time * 1200.0;
-    float back = cape_back(stride);
+    float back = sprinting ? cape_back_sprint(stride) : cape_back(stride);
     float sway = CAPE_SWAY * walk + CAPE_BREEZE * sin(seconds / CAPE_BREEZE_SECONDS * 6.2831853);
     // only ever back from where the wings are modelled, never forward into the body
     float flap = (CAPE_FLAP + CAPE_FLAP_WALK * abs(walk)) * (0.5 - 0.5 * cos(seconds / CAPE_FLAP_SECONDS * 6.2831853));
