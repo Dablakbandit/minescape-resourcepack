@@ -613,6 +613,15 @@ def items():
 # offset here, for the plugin to send in a screen where slot text rides on them (ItemCount's BLOCK_ICONS).
 BLOCK_ICONS = {"potato": 1000000, "carrot": 2000000, "oxeye_daisy": 3000000}
 CARRIER = "paper"
+# A player head likewise, but its look is the skin its stack names, which the head model draws whatever item the stack
+# is: the plugin sends one with slot text as this, an item MineScape has no other use for, at number 1 (ItemCount's
+# HEAD_CARRIER). A definition of its own, as 1.21.4 and 1.21.5 don't know "player_head" and drop the file whole; only
+# clients from 1.21.6 are ever sent it. "transformation" is what 26.1 moved out of the model into the definition (its
+# own player_head.json's); older releases put the head there themselves and don't read it.
+HEAD_CARRIER = "rabbit_hide"
+HEAD_MODEL = {"type": "minecraft:special", "base": "minecraft:item/template_skull", "model": {"type": "minecraft:player_head"},
+              "transformation": {"left_rotation": [1.0, 0.0, 0.0, 0.0], "right_rotation": [0.0, 0.0, 0.0, 1.0],
+                                 "scale": [1.0, 1.0, 1.0], "translation": [0.5, 0.0, 0.5]}}
 
 
 def screen_count_faces(done):
@@ -653,6 +662,10 @@ def screen_count_faces(done):
     if oversized:
         carrier["oversized_in_gui"] = True
     write_json(os.path.join(ITEMS, CARRIER + ".json"), carrier)
+    write_json(os.path.join(ITEMS, HEAD_CARRIER + ".json"), {"model": {
+        "type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data",
+        "fallback": {"type": "minecraft:model", "model": "minecraft:item/" + HEAD_CARRIER},
+        "entries": [{"threshold": 1, "model": in_screen(HEAD_MODEL)}]}})
     print("%d other items with a count face in a screen; %d block item icons on %s" % (wrapped, len(carried), CARRIER))
 
 
