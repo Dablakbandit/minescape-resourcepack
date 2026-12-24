@@ -319,7 +319,11 @@ SIDEBAR_WIDTH = 150
 # drops then rise to under it, the colour's second bit set on them; where they end above the map it goes
 # above their end. A drop's size is its slot's too, MS_DROPS_LIFE slots for each. The minimap's position 6
 # puts both under the boss bars in the middle of the screen's top, and 7 in its left or right corner, by
-# the size's low bit, whatever the minimap does.
+# the size's low bit, whatever the minimap does. The minimap's offset across is told apart from a glyph's
+# place in the two, so that they are kept on the screen with it: whole steps of MS_DROPS_STEP, the rest,
+# always inwards from the side they reach out to, left in the glyphs' places. The tracker's steps are in its
+# slot, the sizes over again for each; a drop's with any are its colour's, marked 111 or 011: the mark's top
+# bit, two of the low eight's top bits under it, then how far up in fours, 32 more.
 ORBS_VERTEX = """
 const float MS_ORBS_SLOT = 512.0;
 // XP drops: the first one's slot and how many client ticks one rises for; how far it rises; how far its top
@@ -331,6 +335,10 @@ const float MS_DROPS_BELOW_TOP = 4.0;
 const float MS_DROPS_GAP = 8.0;
 const float MS_DROPS_PAST_ORBS = 50.0;
 const float MS_DROPS_OVER_ORBS = 26.0;
+// the minimap's offset across: how many GUI pixels a step of it is and how many steps there are, those past
+// the furthest one going the other way
+const float MS_DROPS_STEP = 32.0;
+const int MS_DROPS_STEPS = 8;
 // how many sizes there are, each half as big again; the tracker's height with the gap under it, its width, and its top above
 // the middle of its first line; where the top of the screen's middle is free, under the boss bars, and its corners
 const int MS_TRACKER_SIZES = 3;
@@ -417,17 +425,19 @@ vec2 msOrbs(inout vec4 color, vec2 at) {
         return vec2(0.0);
     }
     int mark = info.r >> 3;
-    if (mark != 6 && mark != 5 && mark != 4) {
+    bool nudged = mark == 7 || mark == 3;
+    if (mark != 6 && mark != 5 && mark != 4 && !nudged) {
         return vec2(0.0);
     }
     bool tracker = mark == 4;
-    bool drop = mark == 5;
+    bool drop = mark == 5 || nudged;
     int corner = info.r & 7;
     int size = info.g >> 4;
     int colour = (info.g >> 2) & 3;
-    float up = float(((info.g & 3) << 6 | info.b) - 128);
+    int low = (info.g & 3) << 6 | info.b;
+    float up = nudged ? float((low & 63) - 32) * 4.0 : float(low - 128);
     int slot = int(round((at.x - width / 2.0) / MS_ORBS_SLOT));
-    int last = tracker ? MS_DROPS_FIRST + MS_TRACKER_SIZES : drop ? MS_DROPS_FIRST + MS_TRACKER_SIZES * MS_DROPS_LIFE : 5;
+    int last = tracker ? MS_DROPS_FIRST + MS_TRACKER_SIZES * MS_DROPS_STEPS : drop ? MS_DROPS_FIRST + MS_TRACKER_SIZES * MS_DROPS_LIFE : 5;
     if (slot < (tracker || drop ? MS_DROPS_FIRST : 0) || slot >= last) {
         return vec2(0.0);
     }
@@ -445,7 +455,7 @@ vec2 msOrbs(inout vec4 color, vec2 at) {
         float away = corner == 0 || corner == 3 || corner == 5 ? 1.0 : -1.0;
         bool orbs = (colour & 1) != 0;
         float top = centre.y - radius;
-        float scale = 1.0 + 0.5 * float(tracker ? slot - MS_DROPS_FIRST : (slot - MS_DROPS_FIRST) / MS_DROPS_LIFE);
+        float scale = 1.0 + 0.5 * float(tracker ? (slot - MS_DROPS_FIRST) %% MS_TRACKER_SIZES : (slot - MS_DROPS_FIRST) / MS_DROPS_LIFE);
         float x, end;
         bool tracked = tracker || (colour & 2) != 0;
         // whether the drops end above the map, the tracker then over their end and not they under it
@@ -461,9 +471,13 @@ vec2 msOrbs(inout vec4 color, vec2 at) {
             end = bottom ? top - MS_DROPS_RISE : top + MS_DROPS_BELOW_TOP;
         }
         if (corner < 6) {
-            // the whole tracker on the screen, the drops under it with it
-            float wide = tracked ? MS_TRACKER_WIDTH * scale + MS_TRACKER_CORNER : MS_ORBS_EDGE;
-            x = clamp(x, away < 0.0 ? wide : MS_ORBS_EDGE, away > 0.0 ? width - wide : width - MS_ORBS_EDGE);
+            // the whole tracker on the screen, the drops under it with it, wherever the minimap's been moved: the
+            // rest of a step, in the glyphs' places, only takes them away from the side they reach out to
+            int steps = tracker ? (slot - MS_DROPS_FIRST) / MS_TRACKER_SIZES : nudged ? (mark >> 2) << 2 | low >> 6 : 0;
+            x += float(steps > (away > 0.0 ? 4 : 3) ? steps - MS_DROPS_STEPS : steps) * MS_DROPS_STEP;
+            float wide = tracked || nudged ? MS_TRACKER_WIDTH * scale + MS_TRACKER_CORNER : MS_ORBS_EDGE;
+            float inner = MS_ORBS_EDGE + MS_DROPS_STEP;
+            x = clamp(x, away < 0.0 ? wide : inner, away > 0.0 ? width - wide : width - inner);
         }
         float room = MS_TRACKER_HEIGHT * scale;
         // MS_DROPS_RISE up to its end, moved as a whole to stay on the screen, the tracker with it
