@@ -41,11 +41,22 @@ const float PIXEL = 0.9375 / 16.0;
 const int UNDYED = %(undyed)d;
 
 // Where the eye is in the position space (eye_position): off its origin while the view bobs (Minecraft moves
-// it in the projection), so every ray, card and pull is measured from here; the origin where the renderer
-// doesn't say.
+// it in the projection), so every ray, card and pull is measured from here; the origin where nothing says.
+// Under a shader pack Stitch doesn't say, but Iris and OptiFine bob the view in gbufferModelView, which
+// Stitch declares there for stitch_view_rotation(); before 1.20.5 the bob is in the positions already, and the eye at
+// their origin. A ray from the origin instead misses by that tenth of a block times how much further the model is than
+// its card, less one: a crouching wearer's cape, whose card is nearest the eye, drew blocks away. The fragment function
+// is told in rt_info.z (kinds 1, 6 and 7), whose cape needs no up there: it is the world's.
+#if !defined(STITCH_HAS_EYE_POSITION) && defined(STITCH_HAS_VIEW_ROTATION) && defined(STITCH_HAS_POSITION_MODEL_SPACE)
+#define SHADER_PACK_EYE
+// the furthest the eye can be off the origin, by any axis, in blocks (a bob is at most a tenth)
+const float EYE_REACH = 0.25;
+#endif
 vec3 eye_at() {
 #ifdef STITCH_HAS_EYE_POSITION
     return stitch_eye_position();
+#elif defined(SHADER_PACK_EYE)
+    return (inverse(gbufferModelView) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 #else
     return vec3(0.0);
 #endif
@@ -428,6 +439,9 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
     // top + 4 and 5), where its faces are
     rt_info = ivec4(cape >= 0 ? 7 : (amulet >= 0 ? 6 : 1), row, cape >= 0 ? pack_unit(up) | (crouching ? 1 << 30 : 0) | (sprinting ? 1 << 31 : 0) : face / 2,
                     u24(stitch_texel_fetch(ivec2(column, top + 4 + kind))));
+#ifdef SHADER_PACK_EYE
+    rt_info.z = pack_unit(eye_at() / EYE_REACH) | (crouching ? 1 << 30 : 0) | (sprinting ? 1 << 31 : 0);
+#endif
     // lit from above: the fragment shades the model itself
     v.normal = up;
     // round this corner, wide enough to cover the part's model wherever the limb is
@@ -927,11 +941,18 @@ FRAGMENT = """// MineScape armour looks: the vertex function's dye, kept off tex
 // all but clear for shader packs to drop: here they are whole.
 
 %(trace)s// Where the eye is in the position space (eye_position): off its origin while the view bobs (Minecraft moves
-// it in the projection), so every ray, card and pull is measured from here; the origin where the renderer
-// doesn't say.
+// it in the projection), so every ray, card and pull is measured from here; the origin where nothing says.
+// Under a shader pack the vertex function found it and packed it in rt_info.z.
+#if !defined(STITCH_HAS_EYE_POSITION) && defined(STITCH_HAS_VIEW_ROTATION) && defined(STITCH_HAS_POSITION_MODEL_SPACE)
+#define SHADER_PACK_EYE
+const float EYE_REACH = 0.25;
+#endif
 vec3 eye_at() {
 #ifdef STITCH_HAS_EYE_POSITION
     return stitch_eye_position();
+#elif defined(SHADER_PACK_EYE)
+    ivec3 e = ivec3(rt_info.z >> 20, rt_info.z >> 10, rt_info.z) & 1023;
+    return (vec3(e) / 1023.0 * 2.0 - 1.0) * EYE_REACH;
 #else
     return vec3(0.0);
 #endif
@@ -1050,7 +1071,11 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     int n = rt_info.z & 0x3FFFFFFF;
     bool crouching = (rt_info.z & (1 << 30)) != 0;
     bool sprinting = (rt_info.z & (1 << 31)) != 0;
+#ifdef SHADER_PACK_EYE
+    vec3 up = vec3(0.0, 1.0, 0.0);
+#else
     vec3 up = vec3(float((n >> 20) & 1023), float((n >> 10) & 1023), float(n & 1023)) / 1023.0 * 2.0 - 1.0;
+#endif
     vec3 x = normalize(m[0]);
     vec3 down = -up + dot(up, x) * x;
     float swing = 0.0;
