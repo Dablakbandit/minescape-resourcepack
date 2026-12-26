@@ -28,7 +28,7 @@ OUT = os.path.join(TEX, "font", "panel")
 FONT = os.path.join(ROOT, "assets", "panel", "font", "default.json")
 T = 2  # texels a GUI pixel, as the chest's texture has
 
-WIDTH = 96
+WIDTH = 118
 TOP, FIRST_LINE, LINE, LINES = 4, 20, 8, 22
 FOOT = 4
 ADVANCE = WIDTH + 1
