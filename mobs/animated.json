@@ -5,6 +5,11 @@
   "_static": "Mobs whose model was redone and has no animations yet: not animated, so not built and not in mobs.json, and the plugin gives each its mob type's own (static) model. Each keeps its custom model data here, which is never given to another mob; the pack still draws it, as this static model, for a server whose mobs.json is from before. To animate one again, move its name and number back to mobs with its new model, clips and scale (its old entry is in this file's history).",
   "static": [
     {
+      "custom_model_data": 100001,
+      "name": "mithril_dragon",
+      "model": "ms:mobs/dragon/mithril_dragon"
+    },
+    {
       "custom_model_data": 100026,
       "name": "abyssal_demon",
       "model": "ms:mobs/aybssal_demon/static"
@@ -15,9 +20,39 @@
       "model": "ms:mobs/ankou/ankou"
     },
     {
+      "custom_model_data": 100032,
+      "name": "baby_blue_dragon",
+      "model": "ms:mobs/baby_dragon/babydragon_blue"
+    },
+    {
+      "custom_model_data": 100033,
+      "name": "baby_green_dragon",
+      "model": "ms:mobs/baby_dragon/babydragon"
+    },
+    {
+      "custom_model_data": 100034,
+      "name": "baby_red_dragon",
+      "model": "ms:mobs/baby_dragon/babydragon_red"
+    },
+    {
       "custom_model_data": 100041,
       "name": "black_demon",
       "model": "ms:mobs/black_demon/black_demon"
+    },
+    {
+      "custom_model_data": 100042,
+      "name": "black_dragon",
+      "model": "ms:mobs/dragon/dragon_black"
+    },
+    {
+      "custom_model_data": 100046,
+      "name": "bronze_dragon",
+      "model": "ms:mobs/dragon/bronze_dragon"
+    },
+    {
+      "custom_model_data": 100047,
+      "name": "brutal_green_dragon",
+      "model": "ms:mobs/dragon/brutal_green_dragon"
     },
     {
       "custom_model_data": 100053,
@@ -40,9 +75,19 @@
       "model": "ms:mobs/giantrat/static"
     },
     {
+      "custom_model_data": 100070,
+      "name": "green_dragon",
+      "model": "ms:mobs/dragon/dragon"
+    },
+    {
       "custom_model_data": 100074,
       "name": "hill_giant",
       "model": "ms:mobs/hill_giant/static"
+    },
+    {
+      "custom_model_data": 100077,
+      "name": "iron_dragon",
+      "model": "ms:mobs/dragon/iron_dragon"
     },
     {
       "custom_model_data": 100079,
@@ -65,9 +110,19 @@
       "model": "ms:mobs/scorpion/static"
     },
     {
+      "custom_model_data": 100107,
+      "name": "steel_dragon",
+      "model": "ms:mobs/dragon/steel_dragon"
+    },
+    {
       "custom_model_data": 100119,
       "name": "crypt_rat",
       "model": "ms:mobs/crypt_rat/crypt_rat"
+    },
+    {
+      "custom_model_data": 100123,
+      "name": "baby_black_dragon",
+      "model": "ms:mobs/baby_dragon/babydragon_black"
     },
     {
       "custom_model_data": 100149,
@@ -115,6 +170,16 @@
       "model": "ms:mobs/lesser_demon/lesser_demon"
     },
     {
+      "custom_model_data": 100340,
+      "name": "blue_dragon",
+      "model": "ms:mobs/dragon/dragon_blue"
+    },
+    {
+      "custom_model_data": 100342,
+      "name": "red_dragon",
+      "model": "ms:mobs/dragon/dragon_red"
+    },
+    {
       "custom_model_data": 100356,
       "name": "moss_giant",
       "model": "ms:mobs/moss_giant/moss_giant"
@@ -126,30 +191,6 @@
     }
   ],
   "mobs": [
-    {
-      "custom_model_data": 100001,
-      "name": "mithril_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/mithril_dragon.bbmodel",
-      "scale": 3,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6,
-        "magic": 7,
-        "ranged": 8
-      },
-      "sounds": [
-        "dragonfire",
-        "magic",
-        "ranged"
-      ]
-    },
     {
       "custom_model_data": 100002,
       "name": "skillcape_attack",
@@ -496,57 +537,6 @@
       "drop": 0.025
     },
     {
-      "custom_model_data": 100032,
-      "name": "baby_blue_dragon",
-      "model": "../../assets/ms/models/mobs/baby_dragon/baby_blue_dragon.bbmodel",
-      "scale": 1.2,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.013
-    },
-    {
-      "custom_model_data": 100033,
-      "name": "baby_green_dragon",
-      "model": "../../assets/ms/models/mobs/baby_dragon/baby_green_dragon.bbmodel",
-      "scale": 1.2,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.033
-    },
-    {
-      "custom_model_data": 100034,
-      "name": "baby_red_dragon",
-      "model": "../../assets/ms/models/mobs/baby_dragon/baby_red_dragon.bbmodel",
-      "scale": 1.16,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.033
-    },
-    {
       "custom_model_data": 100035,
       "name": "banshee",
       "model": "../../assets/ms/models/mobs/banshee/banshee.bbmodel",
@@ -636,27 +626,6 @@
       "drop": -0.033
     },
     {
-      "custom_model_data": 100042,
-      "name": "black_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/black_dragon.bbmodel",
-      "scale": 2.18,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.091
-    },
-    {
       "custom_model_data": 100043,
       "name": "black_unicorn",
       "model": "../../assets/ms/models/mobs/dark_unicorn/black_unicorn.bbmodel",
@@ -694,50 +663,6 @@
         "defend": 4
       },
       "drop": -0.08
-    },
-    {
-      "custom_model_data": 100046,
-      "name": "bronze_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/bronze_dragon.bbmodel",
-      "scale": 2.26,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.08
-    },
-    {
-      "custom_model_data": 100047,
-      "name": "brutal_green_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/brutal_green_dragon.bbmodel",
-      "scale": 2.32,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "magic": 6,
-        "dragonfire": 7
-      },
-      "sounds": [
-        "magic",
-        "dragonfire"
-      ],
-      "drop": -0.068
     },
     {
       "custom_model_data": 100048,
@@ -980,27 +905,6 @@
       "drop": -0.021
     },
     {
-      "custom_model_data": 100070,
-      "name": "green_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/green_dragon.bbmodel",
-      "scale": 2.33,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.068
-    },
-    {
       "custom_model_data": 100071,
       "name": "growthling",
       "model": "../../assets/ms/models/mobs/bryophyta/growthling.bbmodel",
@@ -1068,27 +972,6 @@
         "defend": 4
       },
       "drop": 0.002
-    },
-    {
-      "custom_model_data": 100077,
-      "name": "iron_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/iron_dragon.bbmodel",
-      "scale": 2.33,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.091
     },
     {
       "custom_model_data": 100078,
@@ -1433,27 +1316,6 @@
       "drop": -0.033
     },
     {
-      "custom_model_data": 100107,
-      "name": "steel_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/steel_dragon.bbmodel",
-      "scale": 2.15,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.08
-    },
-    {
       "custom_model_data": 100108,
       "name": "temple_guardian",
       "model": "../../assets/ms/models/mobs/temple_guardian/temple_guardian.bbmodel",
@@ -1652,23 +1514,6 @@
         "defend": 4
       },
       "drop": -0.068
-    },
-    {
-      "custom_model_data": 100123,
-      "name": "baby_black_dragon",
-      "model": "../../assets/ms/models/mobs/baby_dragon/baby_black_dragon.bbmodel",
-      "scale": 1.2,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.013
     },
     {
       "custom_model_data": 100318,
@@ -1923,24 +1768,6 @@
       "drop": -0.002
     },
     {
-      "custom_model_data": 100340,
-      "name": "blue_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/blue_dragon.bbmodel",
-      "scale": 2.33,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": 3,
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.068
-    },
-    {
       "custom_model_data": 100341,
       "name": "dragonfire",
       "model": "../../assets/ms/models/mobs/projectiles/dragonfire.bbmodel",
@@ -1948,24 +1775,6 @@
       "clips": {
         "walking": 1
       }
-    },
-    {
-      "custom_model_data": 100342,
-      "name": "red_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/red_dragon.bbmodel",
-      "scale": 2.33,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": 3,
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.068
     },
     {
       "custom_model_data": 100343,
