@@ -184,15 +184,25 @@ def definitions():
             m = dict({k: v for k, v in base.items() if k != "textures"}, **m)
         whole.append(m)
     mobs = whole
-    numbers = [m["custom_model_data"] for m in mobs]
+    static = static_mobs()
+    assert not {m["name"] for m in static} & set(by_name), "a mob is both animated and static"
+    numbers = [m["custom_model_data"] for m in mobs + static]
     assert len(set(numbers)) == len(numbers), "two mobs with one custom model data"
     assert all(n >= FIRST_NUMBER for n in numbers), "a mob's custom model data is from %d, above the items'" % FIRST_NUMBER
     return mobs
 
 
+def static_mobs():
+    """The mobs drawn as a static model for now (mobs/animated.json's "static"), each holding its name and number."""
+    with open(DEFINITIONS, encoding="utf-8") as f:
+        return json.load(f).get("static", [])
+
+
 def overrides():
-    """Each mob's model by its custom model data, for count_icons.py."""
-    return {m["custom_model_data"]: "ms:mobs/animated/" + m["name"] for m in definitions()}
+    """Each mob's model by its custom model data, for count_icons.py: a static one's its static model."""
+    models = {m["custom_model_data"]: "ms:mobs/animated/" + m["name"] for m in definitions()}
+    models.update({m["custom_model_data"]: m["model"] for m in static_mobs()})
+    return models
 
 
 # ---- the sprite ----------------------------------------------------------------------------------------------
