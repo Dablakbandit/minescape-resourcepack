@@ -28,7 +28,7 @@ model's textures it reads, in one S x S sprite (S a multiple of 64 up to 1024; t
   up from the header    records, row-major from the row above it: faces (20 texels), clips (2), keyframes (5 a bone
                         a frame), alpha 254
 
-A face record: bone and whether its corners wind against its outward normal; its uv rect in the sprite (u0 v0 u1 v1);
+A face record: bone, whether its corners wind against its outward normal and which side of its cube it is (SIDES); its uv rect in the sprite (u0 v0 u1 v1);
 where the model rests at each rect corner (min-min, max-min, max-max, min-max); where 26.3's tilted model draws each;
 where the face's texels are at each of those corners (u, v in the sprite, in 16384ths of a texel). A keyframe: the bone's model-space transform there, a rotation (quaternion, its largest
 component left out: 2 bits say which, 11 each the other three), an offset (16 bits an axis) and a scale along each of the
@@ -49,9 +49,10 @@ its texel a vertex's uv sits says which corner of its face it is, and that it is
 How a model is turned where it is drawn: where the stitch can share a quad's corners (subgroup shuffles), from two of
 its face's edges. 26.3 can't (its OpenGL backend turns shaders back into GLSL 330, which takes no shuffles), so from
 26.3 on (TILTED_OVERLAY) every model is drawn with each cube tilted by TILT, and a vertex takes the turn from its face's
-normal, which Minecraft snaps to the nearest axis and the tilt keeps level, and the world's up, at the head display's
-scale; the stitch then puts it where the untilted model, posed, has it. That holds for a mob as MineScape stands one: an
-upright, full-size armour stand turned only about the vertical.
+normal, which Minecraft snaps to the nearest axis and the tilt keeps level (Sodium doesn't snap it, so there it leans,
+by which the stitch tells the two apart), and the world's up, at the head display's scale; the stitch then puts it where
+the untilted model, posed, has it. That holds for a mob as MineScape stands one: an upright, full-size armour stand
+turned only about the vertical.
 
 Each model is checked first (check()) against what the conversion and old Minecraft versions can take, every
 problem listed by cube, bone and animation name, and the build stops on any.
@@ -245,13 +246,13 @@ class Sprite:
         self.img.putpixel((x, y), rgba)
         self.bottom = max(self.bottom, y + 1)
 
-    def face(self, bone, rect, corners, tilted, flip, content):
+    def face(self, bone, rect, corners, tilted, flip, side, content):
         """A face whose texels are already in place. The 2 x 2 block of texels in from each of its corners carries, in
         the low 3 bits of red, green and blue (9 bits a texel: the corner's own lowest, then the one beside it, the one
         under or over it, the one across), its number (12 bits), the sprite's size (2) and that corner texel's own
         place in the sprite (10 across, 10 down): one vertex finds the sprite from its own uv, wherever the atlas put
         it. tilted: its corners as 26.3's tilted model has them; flip: its corners wind against its outward normal;
-        content: where its texels are (u, v in the sprite, in texels) at each corner of rect (min-min, max-min,
+        side: which of its cube's it is drawn as (SIDES); content: where its texels are (u, v in the sprite, in texels) at each corner of rect (min-min, max-min,
         max-max, min-max)."""
         index = len(self.faces)
         assert index < 4096, "a sprite's faces are numbered in 12 bits"
@@ -268,7 +269,7 @@ class Sprite:
                 # as the id block of a part-clear face is (see the top)
                 self.img.putpixel((x + ox, y + oy), ((r & ~7) | (bits & 7), (g & ~7) | ((bits >> 3) & 7), (b & ~7) | (bits >> 6),
                                                      a if 0 < a < 255 else 255))
-        self.faces.append((bone, rect, corners, tilted, flip, content))
+        self.faces.append((bone, rect, corners, tilted, flip, side, content))
         return index
 
     def clip(self, frames, end, blend=BLEND):
@@ -294,8 +295,8 @@ class Sprite:
     def write(self):
         put = self._put
         k = 0
-        for bone, (u0, v0, u1, v1), corners, tilted, flip, content in self.faces:
-            put(k, (bone, 1 if flip else 0, 0))
+        for bone, (u0, v0, u1, v1), corners, tilted, flip, side, content in self.faces:
+            put(k, (bone, 1 if flip else 0, SIDES.index(side)))
             put(k + 1, (u0 >> 8, u0 & 255, v0 >> 8))
             put(k + 2, (v0 & 255, u1 >> 8, u1 & 255))
             put(k + 3, (v1 >> 8, v1 & 255, 0))
@@ -321,7 +322,7 @@ class Sprite:
         keys_at = clips_at + 2 * (len(self.clips) + 1)
         # each bone's middle (of its faces' corners at rest), where a sheared bone (split()) is placed exactly
         middles = {}
-        for bone, _, corners, _, _, _ in self.faces:
+        for bone, _, corners, _, _, _, _ in self.faces:
             middles.setdefault(bone, []).extend(corners)
         middles = {bone: np.mean(np.array(c, float), axis=0) for bone, c in middles.items()}
         for fi, frame in enumerate(self.keys):
@@ -399,6 +400,8 @@ def rect_corners(face, f, t, uv, rotation, transform=None):
     return [tuple(at[(lo_u, lo_v)]), tuple(at[(hi_u, lo_v)]), tuple(at[(hi_u, hi_v)]), tuple(at[(lo_u, hi_v)])]
 
 
+# a face record's number for its side: twice its axis (x, y, z), one more where it faces down it
+SIDES = ("east", "west", "up", "down", "south", "north")
 OPPOSITE = {"north": "south", "south": "north", "east": "west", "west": "east", "up": "down", "down": "up"}
 
 
@@ -1142,7 +1145,7 @@ def build(mob, write=True):
         tilted = rect_corners(side, lo_j, hi_j, (nu0, nv0, nu1, nv1), rotation, lambda p, o=middle: TILT_M @ (p - o) + o)
         c = [np.array(v) for v in corners]
         flip = float(np.cross(c[1] - c[0], c[3] - c[0]) @ outward) < 0
-        sprite.face(index[owner[uid]], (px, py, px + w, py + h), corners, tilted, flip, content)
+        sprite.face(index[owner[uid]], (px, py, px + w, py + h), corners, tilted, flip, side, content)
         s = 16 / size
         # each edge an eighth of a texel in, towards the face's middle: the mob's mark (INSET)
         iu0, iu1 = (nu0 + INSET, nu1 - INSET) if nu0 < nu1 else (nu0 - INSET, nu1 + INSET)
@@ -1228,7 +1231,7 @@ def build(mob, write=True):
     icon_clip = next((a for a in ("idle", "walking") if a in played_frames), None)
     if icon_clip and not anchored:
         swept = [m @ np.array(c, float) + t for frame in played_frames[icon_clip]
-                 for bone, _, corners, _, _, _ in sprite.faces for m, t in [frame[bone]] for c in corners]
+                 for bone, _, corners, _, _, _, _ in sprite.faces for m, t in [frame[bone]] for c in corners]
         icon_box = (np.min(swept, axis=0), np.max(swept, axis=0))
     gui = fitted(*icon_box, *DISPLAYS["gui"])
     sprite.gui_display = (gui["scale"][0], gui["translation"][0], gui["translation"][1])

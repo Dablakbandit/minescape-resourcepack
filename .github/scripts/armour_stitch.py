@@ -41,11 +41,22 @@ const float PIXEL = 0.9375 / 16.0;
 const int UNDYED = %(undyed)d;
 
 // Where the eye is in the position space (eye_position): off its origin while the view bobs (Minecraft moves
-// it in the projection), so every ray, card and pull is measured from here; the origin where the renderer
-// doesn't say.
+// it in the projection), so every ray, card and pull is measured from here; the origin where nothing says.
+// Under a shader pack Stitch doesn't say, but Iris and OptiFine bob the view in gbufferModelView, which
+// Stitch declares there for stitch_view_rotation(); before 1.20.5 the bob is in the positions already, and the eye at
+// their origin. A ray from the origin instead misses by that tenth of a block times how much further the model is than
+// its card, less one: a crouching wearer's cape, whose card is nearest the eye, drew blocks away. The fragment function
+// is told in rt_info.z (kinds 1, 6 and 7), whose cape needs no up there: it is the world's.
+#if !defined(STITCH_HAS_EYE_POSITION) && defined(STITCH_HAS_VIEW_ROTATION) && defined(STITCH_HAS_POSITION_MODEL_SPACE)
+#define SHADER_PACK_EYE
+// the furthest the eye can be off the origin, by any axis, in blocks (a bob is at most a tenth)
+const float EYE_REACH = 0.25;
+#endif
 vec3 eye_at() {
 #ifdef STITCH_HAS_EYE_POSITION
     return stitch_eye_position();
+#elif defined(SHADER_PACK_EYE)
+    return (inverse(gbufferModelView) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 #else
     return vec3(0.0);
 #endif
@@ -154,7 +165,7 @@ void torso(int shape, vec2 uv, inout StitchVertex v) {
 
 // The item's tile from its dye, or 0 (the plain look) for leather MineScape doesn't define. Layout 1 is
 // worn armour's, with the gloves or amulet worn beside it in place of a count; layout 2 the same, its
-// wearer crouching, or sprinting (worn boots carry it for their cape: worn_sprinting); layout 3 a posed wearer's (poses.py). The tile is
+// wearer crouching, or walking or sprinting (worn boots carry it for their cape: worn_sprinting); layout 3 a posed wearer's (poses.py). The tile is
 // eight bits in every layout: bit 21 is low_detail()'s in layouts 0 to 2, the pose's in layout 3.
 int item_tile(vec4 color) {
     ivec3 c = ivec3(round(color.rgb * 255.0));
@@ -174,7 +185,7 @@ bool low_detail(vec4 color) {
     return dye != UNDYED && (dye >> 22) <= 2 && ((dye >> 21) & 1) != 0;
 }
 
-// The dye's layout as worn armour's: 1 worn, 2 worn and crouching or sprinting, 0 anything else (leather never dyed,
+// The dye's layout as worn armour's: 1 worn, 2 worn and crouching, walking or sprinting, 0 anything else (leather never dyed,
 // 0xA06540, reads as 2 but is none).
 int worn_layout(vec4 color) {
     ivec3 c = ivec3(round(color.rgb * 255.0));
@@ -183,7 +194,7 @@ int worn_layout(vec4 color) {
     return dye != UNDYED && (kind == 1 || kind == 2) ? kind : 0;
 }
 
-// Whether a layout 2 wearer is sprinting (the bit an item's frame has: ItemCount.SPRINTING), not crouching.
+// Whether a layout 2 wearer is walking or sprinting (the bit an item's frame has: ItemCount.MOVING), not crouching.
 bool worn_sprinting(vec4 color) {
     return worn_layout(color) == 2 && (int(round(color.g * 255.0)) & 16) != 0;
 }
@@ -267,6 +278,8 @@ vec3 decode_corner(vec4 t) {
 // A box's faces come in one of two orders: east, west, down, up, north, south (1.18.2), or down, up,
 // west, north, east, south (later releases). Where the two disagree, the faces they name sit in
 // texture columns that don't overlap, so a corner's own column says which order this is.
+// Sodium draws the boxes itself, as the later releases do but with east and west the other way about, which the
+// column says too (trace_card()).
 const int LATER_ORDER[6] = int[](2, 3, 1, 4, 0, 5);
 
 // whether a point inside a face sits in that face's column of its box's texture layout: faces east,
@@ -368,6 +381,10 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
     float bw = box == 1 ? 8.0 : 4.0;
     float rel = u - (box == 3 ? 0.0 : (box == 1 ? 16.0 : 40.0));
     int face = in_face_column(k, rel, bw, 4.0) ? k : LATER_ORDER[k];
+    // Sodium's order: a side that isn't in its own column is the other one (taken for it, the model turned its back)
+    if (face < 2 && !in_face_column(face, rel, bw, 4.0)) {
+        face = 1 - face;
+    }
     // a mirrored box (the left limbs) lists its corners backwards
     float g = face == 2 ? 16.0 : 20.0;
     float i = face == 2 ? 20.0 : (face == 3 ? 16.0 : 32.0);
@@ -422,6 +439,9 @@ bool trace_card(int layer, int column, int amulet, int cape, inout StitchVertex 
     // top + 4 and 5), where its faces are
     rt_info = ivec4(cape >= 0 ? 7 : (amulet >= 0 ? 6 : 1), row, cape >= 0 ? pack_unit(up) | (crouching ? 1 << 30 : 0) | (sprinting ? 1 << 31 : 0) : face / 2,
                     u24(stitch_texel_fetch(ivec2(column, top + 4 + kind))));
+#ifdef SHADER_PACK_EYE
+    rt_info.z = pack_unit(eye_at() / EYE_REACH) | (crouching ? 1 << 30 : 0) | (sprinting ? 1 << 31 : 0);
+#endif
     // lit from above: the fragment shades the model itself
     v.normal = up;
     // round this corner, wide enough to cover the part's model wherever the limb is
@@ -825,7 +845,7 @@ void trace_row(int row, int look, vec3 origin, vec3 dir, vec4 clip, inout Hit h)
 // swing, CAPE_SWING_MOST more at most: clear of the trailing leg at every point of a walk or a sprint, and never up
 // to level, crouching too (43 degrees, on a body leant 29). Where the legs cross, nothing says whether the wearer
 // moves or stands, so there it is back at rest: CAPE_EASE rounds the turn there, and CAPE_SWING_ROUND the one at the
-// most. A sprinting wearer's boots say so, and the cape stays out: at its most at each end of a stride, as walking, and
+// most. A walking or sprinting wearer's boots say so, and the cape stays out: at its most at each end of a stride, as walking, and
 // only CAPE_SPRINT_DIP in from it where the legs (CAPE_STRIDE at most, a sprint's) cross. It rolls a little to the side with each step too (CAPE_SWAY a radian of the legs' swing, one way then the
 // other), and by CAPE_BREEZE either way, once every CAPE_BREEZE_SECONDS, standing still.
 const float CAPE_REST = 0.07;
@@ -858,7 +878,7 @@ float cape_back(float walk) {
     return CAPE_REST + min(x, CAPE_SWING_MOST + CAPE_SWING_ROUND) - over * over / (4.0 * CAPE_SWING_ROUND);
 }
 
-// as cape_back, sprinting: even in time, as the legs swing by a cosine
+// as cape_back, walking or sprinting: even in time, as the legs swing by a cosine
 float cape_back_sprint(float walk) {
     float reach = min(walk * walk / (CAPE_STRIDE * CAPE_STRIDE), 1.0);
     return CAPE_REST + CAPE_SWING_MOST - CAPE_SPRINT_DIP * (1.0 - reach);
@@ -921,11 +941,18 @@ FRAGMENT = """// MineScape armour looks: the vertex function's dye, kept off tex
 // all but clear for shader packs to drop: here they are whole.
 
 %(trace)s// Where the eye is in the position space (eye_position): off its origin while the view bobs (Minecraft moves
-// it in the projection), so every ray, card and pull is measured from here; the origin where the renderer
-// doesn't say.
+// it in the projection), so every ray, card and pull is measured from here; the origin where nothing says.
+// Under a shader pack the vertex function found it and packed it in rt_info.z.
+#if !defined(STITCH_HAS_EYE_POSITION) && defined(STITCH_HAS_VIEW_ROTATION) && defined(STITCH_HAS_POSITION_MODEL_SPACE)
+#define SHADER_PACK_EYE
+const float EYE_REACH = 0.25;
+#endif
 vec3 eye_at() {
 #ifdef STITCH_HAS_EYE_POSITION
     return stitch_eye_position();
+#elif defined(SHADER_PACK_EYE)
+    ivec3 e = ivec3(rt_info.z >> 20, rt_info.z >> 10, rt_info.z) & 1023;
+    return (vec3(e) / 1023.0 * 2.0 - 1.0) * EYE_REACH;
 #else
     return vec3(0.0);
 #endif
@@ -1044,7 +1071,11 @@ vec4 trace_cape(StitchFragment f, vec3 dpx, vec3 dpy, vec3 dlx, vec3 dly) {
     int n = rt_info.z & 0x3FFFFFFF;
     bool crouching = (rt_info.z & (1 << 30)) != 0;
     bool sprinting = (rt_info.z & (1 << 31)) != 0;
+#ifdef SHADER_PACK_EYE
+    vec3 up = vec3(0.0, 1.0, 0.0);
+#else
     vec3 up = vec3(float((n >> 20) & 1023), float((n >> 10) & 1023), float(n & 1023)) / 1023.0 * 2.0 - 1.0;
+#endif
     vec3 x = normalize(m[0]);
     vec3 down = -up + dot(up, x) * x;
     float swing = 0.0;
