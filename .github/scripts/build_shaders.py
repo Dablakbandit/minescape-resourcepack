@@ -79,31 +79,57 @@ int slotText() {
     return -1;
 }
 
-// MineScape overhead chat: OSRS's coloured and moving speech ("red:wave:hello"). The server colours
-// each glyph of a speech bubble with its effect packed into the colour; only world text (a perspective
-// projection) is read, and no vanilla world text uses these colours.
-//   0xD-----  colour (4 bits), effect (3), start tick mod 64 (6), the glyph's index in the message (7)
-//   0xE-----  scroll: colour (4), start tick / 8 mod 8 (3), the glyph's left edge / 4 (7, signed),
-//             half the line's width plus the window / 5 (6)
-// and in a pattern's colours (rainbow, "patternq3q3"), the colour one of MS_PATTERN's:
-//   0xDC----  to 0xDF: pattern colour (6), effect less one (2), start tick / 8 mod 8 (3), index (7)
-//   0xC-----  scroll: pattern colour (6), start tick / 8 mod 8 (3), left edge / 4 (7, signed),
-//             half the line's width plus the window / 20 (4)
-// Distances are a name tag's pixels (0.025 blocks), an OSRS pixel being three quarters of one; time is
-// OSRS client cycles (20 ms) from the game clock, where the version gives text shaders one (MS_CLOCK).
-// Where it does not (1.21.5 to 26.1), the server sends each tick's frame instead, the same codes holding:
-//   0xD-----  colour (4), effect (3), age in ticks (6), the glyph's move (7): (x + 5) * 11 + y + 5 for
-//             wave2, else y + 64, in OSRS pixels; slide goes by the age
-//   0xDC----  pattern colour (6), effect less one (2), three bits free, that move (7), or slide's age (6)
-//   0xE-----  scroll: colour (4), the line's shift / 2 (9, signed), cut (4, signed: so many pixels off the
-//             glyph's left edge, or off its right when negative, -8 all of it), the colour's time (3)
-//   0xC-----  scroll: pattern colour (6), shift / 2 (9), cut (4), one bit free
+$OVERHEAD
+void main() {
+    vec4 msColor = Color;
+    vec2 msUV = UV0;
+    vec2 msOffset = vec2(0.0);
+    int msSpeech = ProjMat[2][3] == 0.0 ? 0 : msOverhead(msColor, msUV, SLOT_VERTEX % 4, vec2(textureSize(Sampler0, 0)), msOffset);"""
+# MineScape overhead chat: OSRS's coloured and moving speech ("red:wave:hello"). The plugin (OverheadSpeechBubble)
+# colours each glyph of a speech bubble with its effect packed into the colour, and this reads it: here in Minecraft's
+# text shader, and in a shader pack's through the Stitch mod, by the stitch written from the same text (write_stitch).
+# Where a shader pack has replaced this shader and there is no Stitch the codes are seen as they are, so the high bits
+# are near the colour meant, and still: red's and green's high four and blue's high three, the key, say which colour (and
+# with a clock which effect) by its place in a list, OVERHEAD_KEYS or OVERHEAD_FRAME_KEYS. The low four, four and five,
+# red's first, say the rest, where they hardly show. Each key is the nearest to its colour that no other has, nor any of
+# Minecraft's sixteen colours or a dyed sign's. The plugin has the same lists.
+# Only world text (a perspective projection) is read. Minecraft draws a name twice, faintly through walls and then as it
+# is: a code's faint copy is left out, so nothing shows through walls (patch_through). From 26.2 Minecraft draws that copy
+# last, its band over the letters, so there it is drawn too, moving with them: without it they are a quarter darker.
+# Distances are a name tag's pixels (0.025 blocks), an OSRS pixel being three quarters of one; time is OSRS client
+# cycles (20 ms).
+OVERHEAD_COMMON = """
 const float MS_BLOCKS = 0.025;
 const float MS_OSRS = 0.75;
 const float MS_LIFE = 150.0;
 // The default font's glyph cell, in pixels and texels alike.
 const float MS_CELL = 8.0;
 const float MS_WINDOW = 50.0 * MS_OSRS;
+// Less opaque than this, it is the copy of a name Minecraft draws through walls.
+const float MS_FAINT = 0.75;
+// Each key and its place in the list, by key: key * 512 + place.
+const int MS_KEYS[$COUNT] = int[]($KEYS);
+
+// What a colour's key stands for, or -1.
+int msKey(ivec3 c) {
+    int key = ((c.r >> 4) << 7) | ((c.g >> 4) << 3) | (c.b >> 5);
+    int low = 0;
+    int high = $COUNT - 1;
+    while (low < high) {
+        int middle = (low + high) / 2;
+        if ((MS_KEYS[middle] >> 9) < key) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return (MS_KEYS[low] >> 9) == key ? MS_KEYS[low] & 511 : -1;
+}
+
+// The low bits, 0 to 8191.
+int msData(ivec3 c) {
+    return ((c.r & 15) << 9) | ((c.g & 15) << 5) | (c.b & 31);
+}
 
 // OSRS's pattern colours, by their keys 0-9 then a-z.
 const vec3 MS_PATTERN[36] = vec3[](
@@ -116,10 +142,6 @@ const vec3 MS_PATTERN[36] = vec3[](
     vec3(0x98, 0xE8, 0xC1), vec3(0xB5, 0x7E, 0xDC), vec3(0x2C, 0x2C, 0x2C), vec3(0x94, 0x02, 0x02),
     vec3(0x61, 0x39, 0x15), vec3(0xD0, 0xC1, 0x00), vec3(0x4A, 0x81, 0x23), vec3(0x00, 0x38, 0xA8),
     vec3(0x80, 0x00, 0x80), vec3(0xD6, 0x02, 0x70), vec3(0xA3, 0x02, 0x62), vec3(0x3D, 0x1A, 0x78));
-
-float msAge(float ticks, float start) {
-    return mod(ticks - start, 64.0) * 2.5;
-}
 
 vec3 msScheme(int scheme, float cycle, float age) {
     bool first = mod(cycle, 20.0) < 10.0;
@@ -149,53 +171,50 @@ vec3 msScheme(int scheme, float cycle, float age) {
     return vec3(1.0 - (j - 100.0) * s, 1.0, 1.0);
 }
 
-// The glyph's colour and texture place for its effect, and how far to move this vertex, in blocks of
-// view space (a name tag faces the camera, so its x and y are the view's).
-vec2 msOverhead(inout vec4 colour, inout vec2 uv) {
-    if (ProjMat[2][3] == 0.0) {
-        return vec2(0.0);
-    }
+"""
+# From the game clock, where the version gives text shaders one: a glyph is the same colour all its life. The colours are
+# MS_PATTERN's 36 and msScheme's 12, and the keys six for each, for wave, wave2, shake, slide and two for scroll; then one
+# each for the six colours that change, not moving. The low bits are
+#   start tick mod 64 (6), the glyph's index in the message (7)
+#   scroll: start tick / 8 mod 8 (3), the glyph's left edge / 4 (7, signed), half the line's width plus the window / 40
+#           (3), whose half, 20 more, is the second key's
+OVERHEAD_KEYS = (
+    "77F7FE7EF7767EE6776806886005805885817C87407B87487C16C07707E87687E07E96E80390380400B90C103111C09C0A419C1A411B"
+    "39331431339C38C39B78C71479370C78B79C52C5A462C5B453462422622E2AE21E29E1A64D554D5544CD4D454C6986106187185906A0"
+    "7B97317B17387416B97F17797717F277A77204B0C30CB03B0420440DF1570D71DF1D705F4AC52442442C4A54AD7DE7DD75675E7CE7E6"
+    "6356AD62D6B46346AC3D63DF4573DE45645F7C27CB74A7D37527C316D0E50ED1E51ED16436F3E73F736746F37752E4B642E4A6536526"
+    "4F54765764755754EE5C653E5BF5465C753F1911190911091100994004884083805084812983202A02903193986606586D85E07605D8"
+    "2392402382C12B91C101501C02509D01402438338440330448438B60370368B68268460B48348258358250B50A20B19318C21310B183"
+    "7786F86F06F96786F178878968171178A7990F80700F00791780F90FF0770F707E17F0FE70778F70F7866877067F76FF6F76FE6EF76E"
+    "70879079179869171908700F08F0061070860580D00D80480600C878170968960160979270171060870270A68A77777E76F67F6F67E7"
+    "61100E0E07127A067E"
+)
+OVERHEAD_CLOCK = OVERHEAD_COMMON + """
+float msAge(float ticks, float start) {
+    return mod(ticks - start, 64.0) * 2.5;
+}
+
+// Whether the glyph is overhead chat's (0 if not), and then its colour and texture place for its effect and how far to
+// move this vertex, in blocks right and up of the view (a name tag faces the camera); or 2, to leave it out.
+int msOverhead(inout vec4 colour, inout vec2 uv, int corner, vec2 size, out vec2 moved) {
+    moved = vec2(0.0);
     ivec3 c = ivec3(round(colour.rgb * 255.0));
-    int kind = c.r >> 4;
-    int scheme = c.r & 15;
-    int data = (c.g << 8) | c.b;
-    // a pattern colour, or -1 for the scheme's
-    int pattern = -1;
-    int effect = 0;
-    float start = 0.0;
-    if (kind == 13 && scheme >= 12) {
-        int bits = ((scheme & 3) << 16) | data;
-        pattern = bits >> 12;
-        effect = ((bits >> 10) & 3) + 1;
-        start = float(((bits >> 7) & 7) * 8);
-    } else if (kind == 13) {
-        effect = data >> 13;
-        start = float((data >> 7) & 63);
-    } else if (kind == 12) {
-        int bits = (scheme << 16) | data;
-        pattern = bits >> 14;
-        start = float(((bits >> 11) & 7) * 8);
-    } else if (kind == 14 && scheme <= 11) {
-        start = float(((data >> 13) & 7) * 8);
-    } else {
-        return vec2(0.0);
+    int found = corner < 0 ? -1 : msKey(c);
+    if (found < 0) {
+        return 0;
     }
-    if (pattern >= 36 || effect > 4) {
-        return vec2(0.0);
+    if (colour.a < MS_FAINT) {
+        return 2;
     }
-    int corner = SLOT_VERTEX % 4;
-    vec2 texel = 1.0 / vec2(textureSize(Sampler0, 0));
+    vec2 texel = 1.0 / size;
     vec2 offset = vec2(0.0);
-    float age;
-    float cycle;
-#ifdef MS_CLOCK
-    float ticks = MS_CLOCK * 24000.0;
-    cycle = ticks * 2.5;
-#endif
-    // Stitch reads the braces without the #ifs: each side of one opens and closes its own
-    if (kind == 13) {
-#ifdef MS_CLOCK
-        age = msAge(ticks, start);
+    float ticks = $TICKS;
+    float cycle = ticks * 2.5;
+    int data = msData(c);
+    int tint = found < 288 ? found / 6 : found - 288 + 42;
+    int effect = found < 288 ? found % 6 + 1 : 0;
+    float age = msAge(ticks, float(effect < 5 ? data >> 7 : (data >> 10) * 8));
+    if (effect < 5) {
         float i = float(data & 127);
         if (effect == 1) {
             // wave
@@ -207,59 +226,167 @@ vec2 msOverhead(inout vec4 colour, inout vec2 uv) {
             // shake, settling over the first second
             offset.y = trunc(sin(i / 1.5 + cycle) * max(7.0 - age / 8.0, 0.0));
         }
-#else
-        // a frame the server sends each tick
-        age = float(pattern >= 0 ? data & 63 : (data >> 7) & 63) * 2.5;
-        cycle = age;
-        int move = data & 127;
-        if (effect == 2) {
-            offset = vec2(move / 11 - 5, move % 11 - 5);
-        } else if (effect == 1 || effect == 3) {
-            offset.y = float(move - 64);
-        }
-#endif
         offset *= MS_OSRS;
         if (effect == 4) {
             // slide: down into its line, and on out of it at the end, cut to the line
             float shift = (age < 25.0 ? age - 25.0 : (age > 125.0 ? age - 125.0 : 0.0)) * MS_OSRS;
-            bool top = corner == 0 || corner == 3;
-            float drawn = clamp(shift, top ? -1.0 : -MS_CELL - 1.0, top ? MS_CELL + 1.0 : 1.0);
-            uv.y += (drawn - shift) * texel.y;
-            offset.y = drawn;
-        }
+$SLIDE        }
     } else {
-#ifdef MS_CLOCK
         // scroll: the line passes right to left through a window over the head
-        age = msAge(ticks, start);
-        int left = kind == 12 ? (data >> 4) & 127 : (data >> 6) & 127;
+        int left = (data >> 3) & 127;
         float x = float(left >= 64 ? left - 128 : left) * 4.0 + (corner >= 2 ? MS_CELL : 0.0);
-        float span = kind == 12 ? float(data & 15) * 20.0 : float(data & 63) * 5.0;
+        float span = float((data & 7) * 2 + effect - 5) * 20.0;
         float shift = span * (1.0 - age / (MS_LIFE / 2.0));
         float drawn = clamp(x + shift, -MS_WINDOW, MS_WINDOW);
         uv.x += (drawn - x - shift) * texel.x;
         offset.x = drawn - x;
-#else
+    }
+    colour = vec4(tint < 36 ? MS_PATTERN[tint] / 255.0 : msScheme(tint - 36, cycle, age), colour.a);
+    moved = vec2(offset.x, -offset.y) * MS_BLOCKS;
+    return 1;
+}
+"""
+OVERHEAD_SLIDE = """            bool top = corner == 0 || corner == 3;
+            float drawn = clamp(shift, top ? -1.0 : -MS_CELL - 1.0, top ? MS_CELL + 1.0 : 1.0);
+            uv.y += (drawn - shift) * texel.y;
+            offset.y = drawn;
+"""
+OVERHEAD_CLOCK = OVERHEAD_CLOCK.replace("$SLIDE", OVERHEAD_SLIDE)
+# Where there is no clock (1.21.5 to 26.1) the plugin sends each tick's frame. The keys are for MS_PATTERN's colours, the
+# six plain ones, each flash's two and each glow's 30 (every other tick), and the low bits
+#   0 to 120       moved by n % 11 - 5 down and n / 11 - 5 right, in OSRS pixels (wave, wave2)
+#   121 to 135     by n - 128 down (shake)
+#   136 to 156     sliding, n - 146 ticks from its line
+#   160 to 7679    scrolling: (n - 160) / 16 - 235 is half the line's shift, and the low four bits (signed) how many
+#                  pixels to cut off the glyph's left, or off its right when negative, -8 all of it
+OVERHEAD_FRAME_KEYS = (
+    "77F7007C07F00411243947945AC2A65546907B97F904315F4AC7DE6B53D77CA16D3EF52E4F65C61914803186E024101D40468350320B"
+    "7787880F80FF78F7F770877008707705847C7817907987A07B07B87C87D87E07E86F86F06785F84F84783782781F81780700790F90FA"
+    "07B07C0FC0FD07E0FE68078970178A78378478C78D78670770F68760758748740730720718710700F086186205304384483582601681"
+    "7FE77E6FE5FD4FC47B37B27A1F91790F01702791FA37A3FB57C67D67E6FF7776F767F5FF4FF47F37F27F1FF17F"
+)
+OVERHEAD_FRAMES = OVERHEAD_COMMON + """
+// As the shader with a clock has it: whether the glyph is overhead chat's (0 if not), and then its colour and texture
+// place and how far to move this vertex, in blocks right and up of the view; or 2, to leave it out.
+int msOverhead(inout vec4 colour, inout vec2 uv, int corner, vec2 size, out vec2 moved) {
+    moved = vec2(0.0);
+    ivec3 c = ivec3(round(colour.rgb * 255.0));
+    int n = msData(c);
+    if (n >= 7680 || (n > 156 && n < 160) || corner < 0) {
+        return 0;
+    }
+    int found = msKey(c);
+    if (found < 0) {
+        return 0;
+    }
+    if (colour.a < MS_FAINT) {
+        return 2;
+    }
+    vec2 texel = 1.0 / size;
+    vec2 offset = vec2(0.0);
+    if (n <= 120) {
+        offset = vec2(n / 11 - 5, n % 11 - 5) * MS_OSRS;
+    } else if (n <= 135) {
+        offset.y = float(n - 128) * MS_OSRS;
+    } else if (n <= 156) {
+        // slide: down into its line, and on out of it at the end, cut to the line
+        float shift = float(n - 146) * 2.5 * MS_OSRS;
+        {
+$SLIDE        }
+    } else {
         // scroll: the line's place, and what of this glyph the window cuts off
-        int bits = kind == 12 ? data >> 1 : data;
-        int shift = kind == 12 ? (bits >> 4) & 511 : (bits >> 7) & 511;
-        int cut = kind == 12 ? bits & 15 : (bits >> 3) & 15;
-        int time = kind == 12 ? 0 : bits & 7;
+        int cut = (n - 160) & 15;
         cut = cut >= 8 ? cut - 16 : cut;
-        age = float(time) * MS_LIFE / 8.0;
-        cycle = float(time & 1) * 10.0;
         float trim = corner >= 2 ? min(float(cut), 0.0) : max(float(cut), 0.0);
         uv.x += trim * texel.x;
-        offset.x = float(shift >= 256 ? shift - 512 : shift) * 2.0 + trim;
-#endif
+        offset.x = float(((n - 160) >> 4) - 235) * 2.0 + trim;
     }
-    colour = vec4(pattern >= 0 ? MS_PATTERN[pattern] / 255.0 : msScheme(scheme, cycle, age), 1.0);
-    return vec2(offset.x, -offset.y) * MS_BLOCKS;
+    vec3 drawn;
+    if (found < 36) {
+        drawn = MS_PATTERN[found] / 255.0;
+    } else if (found < 42) {
+        drawn = msScheme(found - 36, 0.0, 0.0);
+    } else if (found < 48) {
+        drawn = msScheme(6 + (found - 42) / 2, float((found - 42) % 2) * 10.0, 0.0);
+    } else {
+        drawn = msScheme(9 + (found - 48) / 30, 0.0, float((found - 48) % 30) * 5.0);
+    }
+    colour = vec4(drawn, colour.a);
+    moved = vec2(offset.x, -offset.y) * MS_BLOCKS;
+    return 1;
 }
+"""
+OVERHEAD_FRAMES = OVERHEAD_FRAMES.replace("$SLIDE", OVERHEAD_SLIDE)
 
-void main() {
-    vec4 msColor = Color;
-    vec2 msUV = UV0;
-    vec2 msOffset = msOverhead(msColor, msUV);"""
+
+def with_keys(code, keys):
+    """The code with a list of keys, three hex digits each, as the shader looks them up."""
+    table = sorted(int(keys[i:i + 3], 16) << 9 | i // 3 for i in range(0, len(keys), 3))
+    return code.replace("$COUNT", str(len(table))).replace("$KEYS", ", ".join(map(str, table)))
+
+
+OVERHEAD_FRAMES = with_keys(OVERHEAD_FRAMES, OVERHEAD_FRAME_KEYS)
+OVERHEAD_CLOCK = with_keys(OVERHEAD_CLOCK, OVERHEAD_KEYS)
+# The stitch the Stitch mod weaves into a shader pack's world text, there alone: Minecraft's own has the code already.
+OVERHEAD_STITCH = """// MineScape's overhead chat effects under a shader pack: written by build_shaders.py from the text shader's own.
+$CODE
+void stitch_vertex(inout StitchVertex v) {
+    // the font's textures are this size, and what else a program may draw (OptiFine's draw all of an entity) is not text
+    if (stitch_texture_size() != ivec2(256)) {
+        return;
+    }
+    vec4 colour = v.color;
+    vec2 uv = v.uv;
+    vec2 moved;
+    int speech = msOverhead(colour, uv, v.corner, vec2(256.0), moved);
+    if (speech == 0) {
+        return;
+    }
+    if (speech == 2) {
+        v.hidden = true;
+        return;
+    }
+    v.color = colour;
+    v.uv = uv;
+#ifdef STITCH_HAS_POSITION_MODEL_SPACE
+    v.position += transpose(stitch_view_rotation()) * vec3(moved, 0.0);
+#else
+    v.position += vec3(moved, 0.0);
+#endif
+}
+"""
+# To 1.21.4 and from 26.2 the text shader has a clock; between, the plugin sends frames (OverheadSpeechBubble).
+FRAMES_FROM, FRAMES_TO = 55, 87
+
+
+def frames(form):
+    return FRAMES_FROM <= form <= FRAMES_TO
+
+
+def overhead(form, ticks):
+    return OVERHEAD_FRAMES if frames(form) else OVERHEAD_CLOCK.replace("$TICKS", ticks)
+
+
+def overhead_core(form):
+    """For Minecraft's own text shader, which from 26.2 draws names' copies through walls too."""
+    code = overhead(form, "GameTime * 24000.0")
+    return code.replace("MS_FAINT = 0.75", "MS_FAINT = 0.0") if form >= GLOBALS_CLOCK_FROM else code
+
+
+def write_stitch(root, form):
+    """The overhead chat stitch for clients of a pack format, into the base folder or an overlay's."""
+    directory = os.path.join(root, "assets", "minescape", "stitches")
+    os.makedirs(directory, exist_ok=True)
+    # a clock that is not the world's would put every effect at some other point of its three seconds
+    clock = {} if frames(form) else {"uniforms": ["game_time"]}
+    stitch = {"format": 1, "targets": ["text_world"], "vertex": "minescape:stitches/overhead.vert.glsl", **clock,
+              "requires": ["texture_size", "vertex_corner", "view_rotation"] + (["world_time"] if clock else []),
+              "uses": ["position_model_space"], "passes": ["main"], "core": False}
+    text = OVERHEAD_STITCH.replace("$CODE", overhead(form, "stitch_game_time * 24000.0"))
+    for name, content in (("overhead.json", json.dumps(stitch, indent=2) + "\n"), ("overhead.vert.glsl", text)):
+        open(os.path.join(directory, name), "w", encoding="utf-8", newline="\n").write(content)
+
+
 # The minimap (assets/minescape/stitches/minimap.*, which Stitch weaves into the text shader) is placed by these:
 # half its height on screen as a player chooses it, its gap from the corner, in clip space (half the screen is 1),
 # how far past the map's own 64 pixels its frame reaches, and the hotbar's half width it goes beside, in GUI pixels.
@@ -291,7 +418,7 @@ LIFT = """vec3 position = Position;
         view.xy += msSidebar(msColor, view.xy);
         view.xy += msOrbs(msColor, view.xy);
     }
-    gl_Position = ProjMat * view;"""
+    gl_Position = msSpeech == 2 ? vec4(-2.0, -2.0, -2.0, 1.0) : ProjMat * view;"""
 # MineScape's sidebar (the plugin's SidebarText): its title and lines are coloured with a mark in their
 # low bits, red's low four 9 (never its high four, where the plugin keeps the colour), and a setting in
 # green's and blue's, the bits from green's up: 1 to put it on the left, then how far up it goes in two
@@ -814,12 +941,12 @@ def patch(files, form):
             if not any(u["name"] == uniform["name"] for u in program.get("uniforms", [])):
                 program.setdefault("uniforms", []).append(uniform)
         patched[json_name] = json.dumps(program, indent=4) + "\n"
-        clock = "uniform float GameTime;\nuniform vec2 ScreenSize;\n#define MS_CLOCK GameTime\n\n"
+        clock = "uniform float GameTime;\nuniform vec2 ScreenSize;\n\n"
         screen = "ScreenSize"
     elif form >= GLOBALS_CLOCK_FROM:
         directive = "#include" if "#include" in vsh else "#moj_import"
         include = "" if "globals.glsl" in vsh else directive + " <minecraft:globals.glsl>\n"
-        clock = include + "#define MS_CLOCK GameTime\n\n"
+        clock = include + "\n"
         screen = "ScreenSize"
     added = MINIMAP_SIZES + SIDEBAR_VERTEX % {"width": SIDEBAR_WIDTH}
     added += ORBS_VERTEX % {"screen": ORBS_SCREEN_GUESS if screen == SCREEN_GUESS else screen}
@@ -827,7 +954,30 @@ def patch(files, form):
     moved = body.replace(POSITION, LIFT, 1)
     # after Sampler0, which the functions start by declaring
     sampler = "uniform sampler2D Sampler0;\n"
-    patched[vsh_name] = with_draw_parameters(head + clock + FUNCTIONS.replace(sampler, sampler + added, 1) + moved, form)
+    patched[vsh_name] = with_draw_parameters(head + clock + FUNCTIONS.replace(sampler, sampler + added, 1).replace("$OVERHEAD", overhead_core(form)) + moved, form)
+    return patched
+
+
+# The shader names were drawn through walls with, until 26.2's text shader took that too: a name tag's faint copy.
+THROUGH_NAMES = ("rendertype_text_see_through",)
+
+
+def patch_through(files, form):
+    """That shader without overhead chat's moving speech, whose copy would stand still behind it."""
+    vsh_name = next(n for n in files if n.endswith(".vsh"))
+    vsh = files[vsh_name]
+    if vsh.count(MAIN) != 1 or vsh.count(POSITION) != 1:
+        return None
+    patched = dict(files)
+    patched[vsh_name] = vsh.replace(MAIN, overhead(form, "0.0") + "\n" + MAIN, 1).replace(POSITION, POSITION + """
+    if (ProjMat[2][3] != 0.0) {
+        vec4 msColor = Color;
+        vec2 msUV = UV0;
+        vec2 msOffset;
+        if (msOverhead(msColor, msUV, 0, vec2(1.0), msOffset) != 0) {
+            gl_Position = vec4(-2.0, -2.0, -2.0, 1.0);
+        }
+    }""", 1)
     return patched
 
 
@@ -1583,11 +1733,12 @@ def patch_pose_armour(files, form):
     return patched
 
 
-SPLITS = {"pose": pose_split, "pose_armour": pose_split}
+SPLITS = {"text": frames, "through": frames, "pose": pose_split, "pose_armour": pose_split}
 
 TARGETS = [
     # (name, shader names, the files besides the vertex shader, patch, overlay directory prefix)
     ("text", NAMES, (".fsh", ".json"), patch, "shader_"),
+    ("through", THROUGH_NAMES, (".fsh", ".json"), patch_through, "shader_through_"),
     ("count", COUNT_NAMES, (".fsh", ".json"), patch_count, "shader_count_"),
     ("count_cull", COUNT_CULL_NAMES, (".fsh", ".json"), patch_count, "shader_count_cull_"),
     ("fill", FILL_NAMES, (".fsh", ".json"), patch_fill, "shader_fill_"),
@@ -1711,6 +1862,7 @@ def main():
 
     base = os.path.join(ROOT, CORE)
     entries = []
+    write_stitch(ROOT, 0)
     for target, names, _, patcher, prefix in TARGETS:
         suffix = "" if target == "text" else "." + target
         # Consecutive releases with the same shader, each run one group.
@@ -1746,6 +1898,8 @@ def main():
                 continue
             directory = prefix + group["first_version"].replace(".", "_")
             write(patched, os.path.join(ROOT, directory, CORE), names)
+            if target == "text" and frames(group["first"]):
+                write_stitch(os.path.join(ROOT, directory), group["first"])
             # formats for clients before 1.21.9, min/max_format for those after; both, as the list spans both
             entries.append({"formats": {"min_inclusive": group["first"], "max_inclusive": group["last"]},
                             "min_format": group["first"], "max_format": group["last"], "directory": directory})
