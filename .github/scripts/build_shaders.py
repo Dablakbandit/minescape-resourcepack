@@ -91,7 +91,13 @@ int slotText() {
 //             half the line's width plus the window / 20 (4)
 // Distances are a name tag's pixels (0.025 blocks), an OSRS pixel being three quarters of one; time is
 // OSRS client cycles (20 ms) from the game clock, where the version gives text shaders one (MS_CLOCK).
-// Without it everything shows as it would halfway through: readable, still.
+// Where it does not (1.21.5 to 26.1), the server sends each tick's frame instead, the same codes holding:
+//   0xD-----  colour (4), effect (3), age in ticks (6), the glyph's move (7): (x + 5) * 11 + y + 5 for
+//             wave2, else y + 64, in OSRS pixels; slide goes by the age
+//   0xDC----  pattern colour (6), effect less one (2), three bits free, that move (7), or slide's age (6)
+//   0xE-----  scroll: colour (4), the line's shift / 2 (9, signed), cut (4, signed: so many pixels off the
+//             glyph's left edge, or off its right when negative, -8 all of it), the colour's time (3)
+//   0xC-----  scroll: pattern colour (6), shift / 2 (9), cut (4), one bit free
 const float MS_BLOCKS = 0.025;
 const float MS_OSRS = 0.75;
 const float MS_LIFE = 150.0;
@@ -112,11 +118,7 @@ const vec3 MS_PATTERN[36] = vec3[](
     vec3(0x80, 0x00, 0x80), vec3(0xD6, 0x02, 0x70), vec3(0xA3, 0x02, 0x62), vec3(0x3D, 0x1A, 0x78));
 
 float msAge(float ticks, float start) {
-#ifdef MS_CLOCK
     return mod(ticks - start, 64.0) * 2.5;
-#else
-    return MS_LIFE / 2.0;
-#endif
 }
 
 vec3 msScheme(int scheme, float cycle, float age) {
@@ -181,17 +183,18 @@ vec2 msOverhead(inout vec4 colour, inout vec2 uv) {
     if (pattern >= 36 || effect > 4) {
         return vec2(0.0);
     }
-#ifdef MS_CLOCK
-    float ticks = MS_CLOCK * 24000.0;
-#else
-    float ticks = 0.0;
-#endif
-    float cycle = ticks * 2.5;
     int corner = SLOT_VERTEX % 4;
     vec2 texel = 1.0 / vec2(textureSize(Sampler0, 0));
     vec2 offset = vec2(0.0);
     float age;
+    float cycle;
+#ifdef MS_CLOCK
+    float ticks = MS_CLOCK * 24000.0;
+    cycle = ticks * 2.5;
+#endif
+    // Stitch reads the braces without the #ifs: each side of one opens and closes its own
     if (kind == 13) {
+#ifdef MS_CLOCK
         age = msAge(ticks, start);
         float i = float(data & 127);
         if (effect == 1) {
@@ -204,6 +207,17 @@ vec2 msOverhead(inout vec4 colour, inout vec2 uv) {
             // shake, settling over the first second
             offset.y = trunc(sin(i / 1.5 + cycle) * max(7.0 - age / 8.0, 0.0));
         }
+#else
+        // a frame the server sends each tick
+        age = float(pattern >= 0 ? data & 63 : (data >> 7) & 63) * 2.5;
+        cycle = age;
+        int move = data & 127;
+        if (effect == 2) {
+            offset = vec2(move / 11 - 5, move % 11 - 5);
+        } else if (effect == 1 || effect == 3) {
+            offset.y = float(move - 64);
+        }
+#endif
         offset *= MS_OSRS;
         if (effect == 4) {
             // slide: down into its line, and on out of it at the end, cut to the line
@@ -214,6 +228,7 @@ vec2 msOverhead(inout vec4 colour, inout vec2 uv) {
             offset.y = drawn;
         }
     } else {
+#ifdef MS_CLOCK
         // scroll: the line passes right to left through a window over the head
         age = msAge(ticks, start);
         int left = kind == 12 ? (data >> 4) & 127 : (data >> 6) & 127;
@@ -223,6 +238,19 @@ vec2 msOverhead(inout vec4 colour, inout vec2 uv) {
         float drawn = clamp(x + shift, -MS_WINDOW, MS_WINDOW);
         uv.x += (drawn - x - shift) * texel.x;
         offset.x = drawn - x;
+#else
+        // scroll: the line's place, and what of this glyph the window cuts off
+        int bits = kind == 12 ? data >> 1 : data;
+        int shift = kind == 12 ? (bits >> 4) & 511 : (bits >> 7) & 511;
+        int cut = kind == 12 ? bits & 15 : (bits >> 3) & 15;
+        int time = kind == 12 ? 0 : bits & 7;
+        cut = cut >= 8 ? cut - 16 : cut;
+        age = float(time) * MS_LIFE / 8.0;
+        cycle = float(time & 1) * 10.0;
+        float trim = corner >= 2 ? min(float(cut), 0.0) : max(float(cut), 0.0);
+        uv.x += trim * texel.x;
+        offset.x = float(shift >= 256 ? shift - 512 : shift) * 2.0 + trim;
+#endif
     }
     colour = vec4(pattern >= 0 ? MS_PATTERN[pattern] / 255.0 : msScheme(scheme, cycle, age), 1.0);
     return vec2(offset.x, -offset.y) * MS_BLOCKS;
