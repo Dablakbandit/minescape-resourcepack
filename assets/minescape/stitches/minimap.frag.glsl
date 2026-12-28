@@ -50,6 +50,31 @@ int msMinimapNumber(int from) {
 // southern two upside down, so that the top rows (the marks and settings) are past the ring. Clear is unmapped, black.
 const ivec3 MS_MINIMAP_KEY = ivec3(1, 2, 3);
 
+// The ground's grain, so that nothing is one flat colour: each block a little darker or lighter, one of four steps, as if
+// at random. By where the block is in the world, not on the map, so it stays on its block as the map moves and turns:
+// the ground's maps say where their first column and row are (PlayerMinimap's ORIGIN, eight bits each); an older
+// server doesn't, and has none. Much less on what is nearly white, where it shows most, and less on water, none on black.
+const int MS_MINIMAP_ORIGIN = 24;
+
+vec3 msMinimapGrain(vec3 colour, ivec2 block) {
+    ivec2 origin = ivec2(msMinimapNumber(MS_MINIMAP_ORIGIN), msMinimapNumber(MS_MINIMAP_ORIGIN + 4));
+    float bright = max(colour.r, max(colour.g, colour.b));
+    if (origin.x < 0 || origin.y < 0 || bright < 0.02) {
+        return colour;
+    }
+    uvec2 at = uvec2((block + origin) & 255);
+    uint any = at.x * 0x2C1B3C6Du + at.y * 0x297A2D39u;
+    any = (any ^ (any >> 15)) * 0x85EBCA6Bu;
+    any = (any ^ (any >> 13)) * 0xC2B2AE35u;
+    float msStep = float(any >> 30) / 1.5 - 1.0;
+    float most = 0.045 + 0.012 / max(bright, 0.15);
+    most *= 1.0 - 0.7 * smoothstep(0.7, 0.92, dot(colour, vec3(0.299, 0.587, 0.114)));
+    if (colour.b > 1.15 * max(colour.r, colour.g)) {
+        most *= 0.5;
+    }
+    return min(colour * (1.0 + most * msStep), vec3(1.0));
+}
+
 vec4 msMinimapGround(ivec2 block, int quarter) {
     if (block.x / 64 != quarter % 2 || block.y / 64 != quarter / 2) {
         return vec4(0.0);
@@ -64,7 +89,7 @@ vec4 msMinimapGround(ivec2 block, int quarter) {
         ivec3 colour = ivec3(round(texel.rgb * 255.0)) * MS_MINIMAP_KEY;
         value = value * 64 + (colour.r + colour.g + colour.b) % 64;
     }
-    return vec4(vec3(ivec3(value / 65536, value / 256 % 256, value % 256)) / 255.0, 1.0);
+    return vec4(msMinimapGrain(vec3(ivec3(value / 65536, value / 256 % 256, value % 256)) / 255.0, block), 1.0);
 }
 
 // The minimap's colour here: alpha -1 where this isn't one of its maps, 0 where it draws nothing.
@@ -194,10 +219,9 @@ vec4 msMinimapColour() {
         } else if (msLayer > 2 && msRadius < 60.0) {
             return msMinimapGround(ivec2(floor(vec2(msMap.x, -msMap.y) + 64.0)), msLayer - 3);
         } else if (msRadius < 60.0) {
-            msPixel = stitch_texel_fetch(ivec2(floor((vec2(msMap.x, -msMap.y) / 128.0 + 0.5) * vec2(stitch_texture_size()))));
-            if (msPixel.a < 0.5) {
-                msPixel = vec4(0.0, 0.0, 0.0, 1.0);
-            }
+            ivec2 msBlock = ivec2(floor((vec2(msMap.x, -msMap.y) / 128.0 + 0.5) * vec2(stitch_texture_size())));
+            msPixel = stitch_texel_fetch(msBlock);
+            msPixel = msPixel.a < 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(msMinimapGrain(msPixel.rgb, msBlock), msPixel.a);
         } else {
             if (msRadius > 65.0) {
                 return vec4(0.0);
