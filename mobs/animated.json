@@ -2,31 +2,265 @@
   "_about": "Animated mobs: each an item on an armour stand's head, leather horse armour with this custom model data (from 100001, above every item's), its model a Blockbench model in mobs/models/ whose animations the item shader plays (build_mobs.py bakes them into the model's texture, the mobs stitch plays them). The item's dye names the clip, by the ids here, and when it started. clips are by the model's animation names; end is how a clip ends where the model's own loop setting isn't what the mob wants (loop, once and hold: it stands in its last frame until the next clip). scale is the model's size on the stand's head (at most 4); drop lowers it by that many blocks, so its feet meet the ground (or raises it, negative, for a mob that hovers); with none its model's y 0 stands on the ground. centre is the model's point (x, z in its units) that stands over the stand and that it turns about, for a mob whose middle isn't its body's (one holding a long weapon out in front); with none its middle at rest. textures swaps the model's textures, by their names in it, for other PNGs of the same layout (paths from mobs/models/): the same model and animations in other colours (see _variants). sounds lists the clips the mob has a sound of its own for (ranged, magic, dragonfire): every mob type wearing it then plays mob:<type id>.<clip>, which must be in assets/mob/sounds.json, in place of the player's shot or spell (melee, defend and death always play the type's own attack, defend and death). The release publishes mobs.json (each mob's custom model data, clip ids, ticks and a hitbox fitted to the model), which the plugin reads: a mob type names its mob here in entity_info's animated.",
   "_skillcapes": "Skillcape emotes are props played the same way: skillcape_<skill>, <skill> the skill's name in lower case as the plugin has it (skillcape_attack, skillcape_ranged, skillcape_runecrafting, skillcape_construction), \"origin\": true and one clip, emote, which ends holding its last frame. The plugin stands it at the player's feet facing where they face, plays it once and takes it away. The player stands at the model's origin facing +z (a mob's front), their right hand on -x. origin keeps the model's origin over the stand, not its middle, and draws it a block a 16 units (no scale): within 60 units of the origin and 117 tall. A trimmed cape plays its cape's. These props are placeholders after OSRS's emotes, each as long as the cape's emote there (cooking's, smithing's and woodcutting's capped at 11.5 s: a clip that doesn't loop must be under 12 s, since it's timed from the game time mod 240 ticks).",
   "_variants": "Texture variants, as armour has looks: an entry with \"base\": \"<mob>\" and \"textures\": {\"<texture name in the base's model>\": \"<png, a path from mobs/models/ as model paths are>\"} is the base mob in other colours, under its own name and custom model data (the next free one), for a mob type's \"animated\". It takes its base's model, clips, scale, drop and hitbox (it may set scale, drop or the rest itself, not model or clips). A swapped texture has the model's texture's size and layout; the build stops if not. On Java each costs a sprite as big as its base's; on Bedrock only its texture.",
-  "mobs": [
+  "_static": "Mobs whose model was redone and has no animations yet: not animated, so not built and not in mobs.json, and the plugin gives each its mob type's own (static) model. Each keeps its custom model data here, which is never given to another mob; the pack still draws it, as this static model, for a server whose mobs.json is from before. To animate one again, move its name and number back to mobs with its new model, clips and scale (its old entry is in this file's history).",
+  "static": [
     {
       "custom_model_data": 100001,
       "name": "mithril_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/mithril_dragon.bbmodel",
-      "scale": 3,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6,
-        "magic": 7,
-        "ranged": 8
-      },
-      "sounds": [
-        "dragonfire",
-        "magic",
-        "ranged"
-      ]
+      "model": "ms:mobs/dragon/mithril_dragon"
     },
+    {
+      "custom_model_data": 100025,
+      "name": "aberrant_spectre",
+      "model": "ms:mobs/aberrant_spectre/aberrant_spectre"
+    },
+    {
+      "custom_model_data": 100026,
+      "name": "abyssal_demon",
+      "model": "ms:mobs/aybssal_demon/static"
+    },
+    {
+      "custom_model_data": 100031,
+      "name": "ankou",
+      "model": "ms:mobs/ankou/ankou"
+    },
+    {
+      "custom_model_data": 100032,
+      "name": "baby_blue_dragon",
+      "model": "ms:mobs/baby_dragon/babydragon_blue"
+    },
+    {
+      "custom_model_data": 100033,
+      "name": "baby_green_dragon",
+      "model": "ms:mobs/baby_dragon/babydragon"
+    },
+    {
+      "custom_model_data": 100034,
+      "name": "baby_red_dragon",
+      "model": "ms:mobs/baby_dragon/babydragon_red"
+    },
+    {
+      "custom_model_data": 100039,
+      "name": "big_wolf_feldip",
+      "model": "ms:mobs/wolf/big_wolf_feldip"
+    },
+    {
+      "custom_model_data": 100040,
+      "name": "big_wolf_wwm",
+      "model": "ms:mobs/wolf/big_wolf_wwm"
+    },
+    {
+      "custom_model_data": 100041,
+      "name": "black_demon",
+      "model": "ms:mobs/black_demon/black_demon"
+    },
+    {
+      "custom_model_data": 100042,
+      "name": "black_dragon",
+      "model": "ms:mobs/dragon/dragon_black"
+    },
+    {
+      "custom_model_data": 100046,
+      "name": "bronze_dragon",
+      "model": "ms:mobs/dragon/bronze_dragon"
+    },
+    {
+      "custom_model_data": 100047,
+      "name": "brutal_green_dragon",
+      "model": "ms:mobs/dragon/brutal_green_dragon"
+    },
+    {
+      "custom_model_data": 100053,
+      "name": "cyclops",
+      "model": "ms:mobs/cyclop/cyclop"
+    },
+    {
+      "custom_model_data": 100054,
+      "name": "dungeon_rat",
+      "model": "ms:mobs/giantrat/dungeon_rat_small"
+    },
+    {
+      "custom_model_data": 100055,
+      "name": "dungeon_rat_big",
+      "model": "ms:mobs/giantrat/dungeon_rat"
+    },
+    {
+      "custom_model_data": 100067,
+      "name": "giant_rat",
+      "model": "ms:mobs/giantrat/static"
+    },
+    {
+      "custom_model_data": 100070,
+      "name": "green_dragon",
+      "model": "ms:mobs/dragon/dragon"
+    },
+    {
+      "custom_model_data": 100074,
+      "name": "hill_giant",
+      "model": "ms:mobs/hill_giant/static"
+    },
+    {
+      "custom_model_data": 100077,
+      "name": "iron_dragon",
+      "model": "ms:mobs/dragon/iron_dragon"
+    },
+    {
+      "custom_model_data": 100079,
+      "name": "king_scorpion",
+      "model": "ms:mobs/king_scorpion/king_scorpion"
+    },
+    {
+      "custom_model_data": 100086,
+      "name": "nechryael",
+      "model": "ms:mobs/nechryael/nechryael"
+    },
+    {
+      "custom_model_data": 100095,
+      "name": "pit_scorpion",
+      "model": "ms:mobs/scorpion/pit_scorpion"
+    },
+    {
+      "custom_model_data": 100096,
+      "name": "poison_scorpion",
+      "model": "ms:mobs/poison_scorpion/poison_scorpion"
+    },
+    {
+      "custom_model_data": 100098,
+      "name": "scorpion",
+      "model": "ms:mobs/scorpion/static"
+    },
+    {
+      "custom_model_data": 100107,
+      "name": "steel_dragon",
+      "model": "ms:mobs/dragon/steel_dragon"
+    },
+    {
+      "custom_model_data": 100113,
+      "name": "white_wolf",
+      "model": "ms:mobs/wolf/white_wolf"
+    },
+    {
+      "custom_model_data": 100116,
+      "name": "wolf",
+      "model": "ms:mobs/wolf/wolf"
+    },
+    {
+      "custom_model_data": 100119,
+      "name": "crypt_rat",
+      "model": "ms:mobs/crypt_rat/crypt_rat"
+    },
+    {
+      "custom_model_data": 100123,
+      "name": "baby_black_dragon",
+      "model": "ms:mobs/baby_dragon/babydragon_black"
+    },
+    {
+      "custom_model_data": 100149,
+      "name": "mammoth",
+      "model": "ms:mobs/mammoth/mammoth"
+    },
+    {
+      "custom_model_data": 100170,
+      "name": "greater_demon_pet",
+      "model": "ms:mobs/greater_demon_baby"
+    },
+    {
+      "custom_model_data": 100173,
+      "name": "hill_giant_pet",
+      "model": "ms:mobs/hill_giant/hill_giant_baby"
+    },
+    {
+      "custom_model_data": 100178,
+      "name": "lesser_demon_pet",
+      "model": "ms:mobs/lesser_demon/lesser_demon_baby"
+    },
+    {
+      "custom_model_data": 100179,
+      "name": "mammoth_pet",
+      "model": "ms:mobs/mammoth/mammoth_baby"
+    },
+    {
+      "custom_model_data": 100181,
+      "name": "moss_giant_pet",
+      "model": "ms:mobs/moss_giant/moss_giant_baby"
+    },
+    {
+      "custom_model_data": 100188,
+      "name": "abyssal_demon_glitched",
+      "model": "ms:mobs/aybssal_demon/aybssal_demon_glitched"
+    },
+    {
+      "custom_model_data": 100189,
+      "name": "baby_dragon_glitched",
+      "model": "ms:mobs/baby_dragon/babydragon_glitched"
+    },
+    {
+      "custom_model_data": 100193,
+      "name": "greater_demon_glitched",
+      "model": "ms:mobs/greater_demon_baby_glitched"
+    },
+    {
+      "custom_model_data": 100195,
+      "name": "mammoth_glitched",
+      "model": "ms:mobs/mammoth/mammoth_baby_glitched"
+    },
+    {
+      "custom_model_data": 100197,
+      "name": "scorpion_glitched",
+      "model": "ms:mobs/scorpion/scorpion_glitched"
+    },
+    {
+      "custom_model_data": 100320,
+      "name": "camel",
+      "model": "ms:mobs/camel/static"
+    },
+    {
+      "custom_model_data": 100336,
+      "name": "delrith",
+      "model": "ms:mobs/delrith/delrith"
+    },
+    {
+      "custom_model_data": 100337,
+      "name": "greater_demon",
+      "model": "ms:mobs/greater_demon"
+    },
+    {
+      "custom_model_data": 100338,
+      "name": "lesser_demon",
+      "model": "ms:mobs/lesser_demon/lesser_demon"
+    },
+    {
+      "custom_model_data": 100340,
+      "name": "blue_dragon",
+      "model": "ms:mobs/dragon/dragon_blue"
+    },
+    {
+      "custom_model_data": 100342,
+      "name": "red_dragon",
+      "model": "ms:mobs/dragon/dragon_red"
+    },
+    {
+      "custom_model_data": 100344,
+      "name": "belona",
+      "model": "ms:mobs/dwarf/dwarf_belona"
+    },
+    {
+      "custom_model_data": 100349,
+      "name": "thurgo",
+      "model": "ms:mobs/thurgo/thurgo"
+    },
+    {
+      "custom_model_data": 100356,
+      "name": "moss_giant",
+      "model": "ms:mobs/moss_giant/moss_giant"
+    },
+    {
+      "custom_model_data": 100357,
+      "name": "moss_guardian",
+      "model": "ms:mobs/moss_giant/moss_guardian"
+    }
+  ],
+  "mobs": [
     {
       "custom_model_data": 100002,
       "name": "skillcape_attack",
@@ -304,36 +538,6 @@
       }
     },
     {
-      "custom_model_data": 100025,
-      "name": "aberrant_spectre",
-      "model": "../../assets/ms/models/mobs/aberrant_spectre/aberrant_spectre.bbmodel",
-      "scale": 1.72,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "defend": 3,
-        "magic": 4
-      },
-      "drop": -0.021
-    },
-    {
-      "custom_model_data": 100026,
-      "name": "abyssal_demon",
-      "model": "../../assets/ms/models/mobs/aybssal_demon/abyssal_demon.bbmodel",
-      "scale": 1.13,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.033
-    },
-    {
       "custom_model_data": 100027,
       "name": "abyssal_guardian",
       "model": "../../assets/ms/models/mobs/abyssal_walker/abyssal_guardian.bbmodel",
@@ -388,70 +592,6 @@
         "defend": 4
       },
       "drop": 0.025
-    },
-    {
-      "custom_model_data": 100031,
-      "name": "ankou",
-      "model": "../../assets/ms/models/mobs/ankou/ankou.bbmodel",
-      "scale": 0.98,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.021
-    },
-    {
-      "custom_model_data": 100032,
-      "name": "baby_blue_dragon",
-      "model": "../../assets/ms/models/mobs/baby_dragon/baby_blue_dragon.bbmodel",
-      "scale": 1.2,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.013
-    },
-    {
-      "custom_model_data": 100033,
-      "name": "baby_green_dragon",
-      "model": "../../assets/ms/models/mobs/baby_dragon/baby_green_dragon.bbmodel",
-      "scale": 1.2,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.033
-    },
-    {
-      "custom_model_data": 100034,
-      "name": "baby_red_dragon",
-      "model": "../../assets/ms/models/mobs/baby_dragon/baby_red_dragon.bbmodel",
-      "scale": 1.16,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.033
     },
     {
       "custom_model_data": 100035,
@@ -509,74 +649,6 @@
       "drop": 0.002
     },
     {
-      "custom_model_data": 100039,
-      "name": "big_wolf_feldip",
-      "model": "../../assets/ms/models/mobs/wolf/big_wolf_feldip.bbmodel",
-      "scale": 1.78,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.033
-    },
-    {
-      "custom_model_data": 100040,
-      "name": "big_wolf_wwm",
-      "model": "../../assets/ms/models/mobs/wolf/big_wolf_wwm.bbmodel",
-      "scale": 1.59,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.033
-    },
-    {
-      "custom_model_data": 100041,
-      "name": "black_demon",
-      "model": "../../assets/ms/models/mobs/black_demon/black_demon.bbmodel",
-      "scale": 2.2,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.022
-    },
-    {
-      "custom_model_data": 100042,
-      "name": "black_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/black_dragon.bbmodel",
-      "scale": 2.18,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.091
-    },
-    {
       "custom_model_data": 100043,
       "name": "black_unicorn",
       "model": "../../assets/ms/models/mobs/dark_unicorn/black_unicorn.bbmodel",
@@ -614,50 +686,6 @@
         "defend": 4
       },
       "drop": -0.08
-    },
-    {
-      "custom_model_data": 100046,
-      "name": "bronze_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/bronze_dragon.bbmodel",
-      "scale": 2.26,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.08
-    },
-    {
-      "custom_model_data": 100047,
-      "name": "brutal_green_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/brutal_green_dragon.bbmodel",
-      "scale": 2.32,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "magic": 6,
-        "dragonfire": 7
-      },
-      "sounds": [
-        "magic",
-        "dragonfire"
-      ],
-      "drop": -0.068
     },
     {
       "custom_model_data": 100048,
@@ -726,45 +754,6 @@
         "defend": 4
       },
       "drop": -0.021
-    },
-    {
-      "custom_model_data": 100053,
-      "name": "cyclops",
-      "model": "../../assets/ms/models/mobs/cyclop/cyclops.bbmodel",
-      "scale": 2.25,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.044
-    },
-    {
-      "custom_model_data": 100054,
-      "name": "dungeon_rat",
-      "model": "../../assets/ms/models/mobs/giantrat/dungeon_rat.bbmodel",
-      "scale": 0.44,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.162
-    },
-    {
-      "custom_model_data": 100055,
-      "name": "dungeon_rat_big",
-      "model": "../../assets/ms/models/mobs/giantrat/dungeon_rat_big.bbmodel",
-      "scale": 0.94,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.092
     },
     {
       "custom_model_data": 100056,
@@ -913,19 +902,6 @@
       "drop": -0.08
     },
     {
-      "custom_model_data": 100067,
-      "name": "giant_rat",
-      "model": "../../assets/ms/models/mobs/giantrat/giant_rat.bbmodel",
-      "scale": 0.93,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.092
-    },
-    {
       "custom_model_data": 100068,
       "name": "gnome",
       "model": "../../assets/ms/models/mobs/gnome/gnome.bbmodel",
@@ -950,27 +926,6 @@
         "ranged": 4
       },
       "drop": -0.021
-    },
-    {
-      "custom_model_data": 100070,
-      "name": "green_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/green_dragon.bbmodel",
-      "scale": 2.33,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.068
     },
     {
       "custom_model_data": 100071,
@@ -1016,19 +971,6 @@
       "drop": -0.045
     },
     {
-      "custom_model_data": 100074,
-      "name": "hill_giant",
-      "model": "../../assets/ms/models/mobs/hill_giant/hill_giant.bbmodel",
-      "scale": 2.07,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": 0.002
-    },
-    {
       "custom_model_data": 100075,
       "name": "hobgoblin",
       "model": "../../assets/ms/models/mobs/hobgoblin/hobgoblin.bbmodel",
@@ -1055,27 +997,6 @@
       "drop": 0.002
     },
     {
-      "custom_model_data": 100077,
-      "name": "iron_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/iron_dragon.bbmodel",
-      "scale": 2.33,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.091
-    },
-    {
       "custom_model_data": 100078,
       "name": "jogre",
       "model": "../../assets/ms/models/mobs/ardougne/zoo/jogre.bbmodel",
@@ -1087,19 +1008,6 @@
         "defend": 4
       },
       "drop": -0.021
-    },
-    {
-      "custom_model_data": 100079,
-      "name": "king_scorpion",
-      "model": "../../assets/ms/models/mobs/king_scorpion/king_scorpion.bbmodel",
-      "scale": 1.37,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.043
     },
     {
       "custom_model_data": 100080,
@@ -1187,19 +1095,6 @@
         "ranged"
       ],
       "drop": -0.033
-    },
-    {
-      "custom_model_data": 100086,
-      "name": "nechryael",
-      "model": "../../assets/ms/models/mobs/nechryael/nechryael.bbmodel",
-      "scale": 2.02,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.068
     },
     {
       "custom_model_data": 100087,
@@ -1316,32 +1211,6 @@
       "drop": -0.021
     },
     {
-      "custom_model_data": 100095,
-      "name": "pit_scorpion",
-      "model": "../../assets/ms/models/mobs/scorpion/pit_scorpion.bbmodel",
-      "scale": 0.61,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": 0.012
-    },
-    {
-      "custom_model_data": 100096,
-      "name": "poison_scorpion",
-      "model": "../../assets/ms/models/mobs/poison_scorpion/poison_scorpion.bbmodel",
-      "scale": 1.36,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": 0.003
-    },
-    {
       "custom_model_data": 100097,
       "name": "scarecrow",
       "model": "../../assets/ms/models/mobs/scarecrow/scarecrow.bbmodel",
@@ -1351,19 +1220,6 @@
         "idle": 2
       },
       "drop": -0.056
-    },
-    {
-      "custom_model_data": 100098,
-      "name": "scorpion",
-      "model": "../../assets/ms/models/mobs/scorpion/scorpion.bbmodel",
-      "scale": 1.37,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.043
     },
     {
       "custom_model_data": 100099,
@@ -1470,27 +1326,6 @@
       "drop": -0.033
     },
     {
-      "custom_model_data": 100107,
-      "name": "steel_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/steel_dragon.bbmodel",
-      "scale": 2.15,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.08
-    },
-    {
       "custom_model_data": 100108,
       "name": "temple_guardian",
       "model": "../../assets/ms/models/mobs/temple_guardian/temple_guardian.bbmodel",
@@ -1558,23 +1393,6 @@
       "drop": -0.033
     },
     {
-      "custom_model_data": 100113,
-      "name": "white_wolf",
-      "model": "../../assets/ms/models/mobs/wolf/white_wolf.bbmodel",
-      "scale": 1.19,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.045
-    },
-    {
       "custom_model_data": 100114,
       "name": "witch_experiment_bear",
       "model": "../../assets/ms/models/mobs/quest/witch_experiment_bear.bbmodel",
@@ -1596,23 +1414,6 @@
       "name": "witch_experiment_wolf",
       "model": "../../assets/ms/models/mobs/quest/witch_experiment_wolf.bbmodel",
       "scale": 1.32,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.045
-    },
-    {
-      "custom_model_data": 100116,
-      "name": "wolf",
-      "model": "../../assets/ms/models/mobs/wolf/wolf.bbmodel",
-      "scale": 1.22,
       "clips": {
         "walking": 1,
         "idle": 2,
@@ -1650,19 +1451,6 @@
         "defend": 4
       },
       "drop": -0.021
-    },
-    {
-      "custom_model_data": 100119,
-      "name": "crypt_rat",
-      "model": "../../assets/ms/models/mobs/crypt_rat/crypt_rat.bbmodel",
-      "scale": 0.7,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.068
     },
     {
       "custom_model_data": 100120,
@@ -1704,23 +1492,6 @@
       "drop": -0.068
     },
     {
-      "custom_model_data": 100123,
-      "name": "baby_black_dragon",
-      "model": "../../assets/ms/models/mobs/baby_dragon/baby_black_dragon.bbmodel",
-      "scale": 1.2,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": {
-          "id": 3,
-          "end": "once"
-        },
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": -0.013
-    },
-    {
       "custom_model_data": 100318,
       "name": "black_bear",
       "model": "../../assets/ms/models/mobs/bear/black_bear.bbmodel",
@@ -1747,16 +1518,6 @@
         "defend": 5
       },
       "drop": -0.083
-    },
-    {
-      "custom_model_data": 100320,
-      "name": "camel",
-      "model": "../../assets/ms/models/mobs/camel/camel.bbmodel",
-      "scale": 1.35,
-      "clips": {
-        "walking": 1,
-        "idle": 2
-      }
     },
     {
       "custom_model_data": 100321,
@@ -1944,45 +1705,6 @@
       "drop": -0.073
     },
     {
-      "custom_model_data": 100336,
-      "name": "delrith",
-      "model": "../../assets/ms/models/mobs/delrith/delrith.bbmodel",
-      "scale": 1.69,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": 0.027
-    },
-    {
-      "custom_model_data": 100337,
-      "name": "greater_demon",
-      "model": "../../assets/ms/models/mobs/greater_demon.bbmodel",
-      "scale": 2.21,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.022
-    },
-    {
-      "custom_model_data": 100338,
-      "name": "lesser_demon",
-      "model": "../../assets/ms/models/mobs/lesser_demon/lesser_demon.bbmodel",
-      "scale": 1.71,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": 0.01
-    },
-    {
       "custom_model_data": 100339,
       "name": "wild_dog",
       "model": "../../assets/ms/models/mobs/wild_dog/wild_dog.bbmodel",
@@ -1996,24 +1718,6 @@
       "drop": -0.002
     },
     {
-      "custom_model_data": 100340,
-      "name": "blue_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/blue_dragon.bbmodel",
-      "scale": 2.33,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": 3,
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.068
-    },
-    {
       "custom_model_data": 100341,
       "name": "dragonfire",
       "model": "../../assets/ms/models/mobs/projectiles/dragonfire.bbmodel",
@@ -2023,24 +1727,6 @@
       }
     },
     {
-      "custom_model_data": 100342,
-      "name": "red_dragon",
-      "model": "../../assets/ms/models/mobs/dragon/red_dragon.bbmodel",
-      "scale": 2.33,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": 3,
-        "melee": 4,
-        "defend": 5,
-        "dragonfire": 6
-      },
-      "sounds": [
-        "dragonfire"
-      ],
-      "drop": -0.068
-    },
-    {
       "custom_model_data": 100343,
       "name": "austri",
       "model": "../../assets/ms/models/mobs/dwarf/austri.bbmodel",
@@ -2048,15 +1734,6 @@
       "clips": {
         "walking": 1,
         "idle": 2
-      }
-    },
-    {
-      "custom_model_data": 100344,
-      "name": "belona",
-      "model": "../../assets/ms/models/mobs/dwarf/belona.bbmodel",
-      "scale": 0.75,
-      "clips": {
-        "idle": 1
       }
     },
     {
@@ -2097,17 +1774,6 @@
         "walking": 1,
         "idle": 2
       }
-    },
-    {
-      "custom_model_data": 100349,
-      "name": "thurgo",
-      "model": "../../assets/ms/models/mobs/thurgo/thurgo.bbmodel",
-      "scale": 1.08,
-      "clips": {
-        "walking": 1,
-        "idle": 2
-      },
-      "drop": -0.047
     },
     {
       "custom_model_data": 100350,
@@ -2177,32 +1843,6 @@
         "melee": 3,
         "defend": 4
       }
-    },
-    {
-      "custom_model_data": 100356,
-      "name": "moss_giant",
-      "model": "../../assets/ms/models/mobs/moss_giant/moss_giant.bbmodel",
-      "scale": 2.02,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.001
-    },
-    {
-      "custom_model_data": 100357,
-      "name": "moss_guardian",
-      "model": "../../assets/ms/models/mobs/moss_giant/moss_guardian.bbmodel",
-      "scale": 2.7,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": 0.002
     },
     {
       "custom_model_data": 100358,
@@ -2643,20 +2283,6 @@
       }
     },
     {
-      "custom_model_data": 100149,
-      "name": "mammoth",
-      "model": "../../assets/ms/models/mobs/mammoth/mammoth.bbmodel",
-      "scale": 2.75,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": 3,
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": 0.007
-    },
-    {
       "custom_model_data": 100151,
       "name": "mole_baby_mole",
       "model": "../../assets/ms/models/mobs/giant_mole/mole_baby_mole.bbmodel",
@@ -2796,19 +2422,6 @@
       "drop": 0.045
     },
     {
-      "custom_model_data": 100170,
-      "name": "greater_demon_pet",
-      "model": "../../assets/ms/models/mobs/pets/chest_pets/greater_demon_pet.bbmodel",
-      "scale": 0.78,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.036
-    },
-    {
       "custom_model_data": 100171,
       "name": "grizzly_bear_pet",
       "model": "../../assets/ms/models/mobs/pets/chest_pets/grizzly_bear_pet.bbmodel",
@@ -2833,19 +2446,6 @@
         "periodic_idle": 3
       },
       "drop": 0.027
-    },
-    {
-      "custom_model_data": 100173,
-      "name": "hill_giant_pet",
-      "model": "../../assets/ms/models/mobs/hill_giant/hill_giant_pet.bbmodel",
-      "scale": 0.94,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": 0.031
     },
     {
       "custom_model_data": 100174,
@@ -2898,33 +2498,6 @@
       "drop": 0.001
     },
     {
-      "custom_model_data": 100178,
-      "name": "lesser_demon_pet",
-      "model": "../../assets/ms/models/mobs/lesser_demon/lesser_demon_pet.bbmodel",
-      "scale": 0.8,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": 0.004
-    },
-    {
-      "custom_model_data": 100179,
-      "name": "mammoth_pet",
-      "model": "../../assets/ms/models/mobs/mammoth/mammoth_pet.bbmodel",
-      "scale": 0.91,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": 3,
-        "melee": 4,
-        "defend": 5
-      },
-      "drop": 0.002
-    },
-    {
       "custom_model_data": 100180,
       "name": "minotaur_pet",
       "model": "../../assets/ms/models/mobs/minotaur/minotaur_pet.bbmodel",
@@ -2936,19 +2509,6 @@
         "melee": 4,
         "defend": 5
       }
-    },
-    {
-      "custom_model_data": 100181,
-      "name": "moss_giant_pet",
-      "model": "../../assets/ms/models/mobs/moss_giant/moss_giant_pet.bbmodel",
-      "scale": 1.17,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      },
-      "drop": -0.007
     },
     {
       "custom_model_data": 100182,
@@ -3006,30 +2566,6 @@
       "drop": -0.009
     },
     {
-      "custom_model_data": 100188,
-      "name": "abyssal_demon_glitched",
-      "model": "../../assets/ms/models/mobs/aybssal_demon/abyssal_demon_glitched.bbmodel",
-      "scale": 1,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": 3
-      }
-    },
-    {
-      "custom_model_data": 100189,
-      "name": "baby_dragon_glitched",
-      "model": "../../assets/ms/models/mobs/pets/glitched/baby_dragon_glitched.bbmodel",
-      "scale": 1,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": 3,
-        "melee": 4,
-        "defend": 5
-      }
-    },
-    {
       "custom_model_data": 100190,
       "name": "bear_glitched",
       "model": "../../assets/ms/models/mobs/pets/glitched/bear_glitched.bbmodel",
@@ -3063,18 +2599,6 @@
       }
     },
     {
-      "custom_model_data": 100193,
-      "name": "greater_demon_glitched",
-      "model": "../../assets/ms/models/mobs/pets/glitched/greater_demon_glitched.bbmodel",
-      "scale": 1,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      }
-    },
-    {
       "custom_model_data": 100194,
       "name": "imp_glitched",
       "model": "../../assets/ms/models/mobs/imp/imp_glitched.bbmodel",
@@ -3087,34 +2611,9 @@
       }
     },
     {
-      "custom_model_data": 100195,
-      "name": "mammoth_glitched",
-      "model": "../../assets/ms/models/mobs/pets/glitched/mammoth_glitched.bbmodel",
-      "scale": 1,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "periodic_idle": 3,
-        "melee": 4,
-        "defend": 5
-      }
-    },
-    {
       "custom_model_data": 100196,
       "name": "monkey_glitched",
       "model": "../../assets/ms/models/mobs/monkey/monkey_glitched.bbmodel",
-      "scale": 1,
-      "clips": {
-        "walking": 1,
-        "idle": 2,
-        "melee": 3,
-        "defend": 4
-      }
-    },
-    {
-      "custom_model_data": 100197,
-      "name": "scorpion_glitched",
-      "model": "../../assets/ms/models/mobs/scorpion/scorpion_glitched.bbmodel",
       "scale": 1,
       "clips": {
         "walking": 1,
@@ -4179,6 +3678,278 @@
         "melee": 2,
         "defend": 3
       }
+    },
+    {
+      "custom_model_data": 100399,
+      "name": "boar",
+      "model": "../../assets/ms/models/mobs/boar/boar.bbmodel",
+      "scale": 0.79,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      }
+    },
+    {
+      "custom_model_data": 100400,
+      "name": "enraged_boar",
+      "model": "../../assets/ms/models/mobs/boar/enraged_boar.bbmodel",
+      "scale": 1.49,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.014
+    },
+    {
+      "custom_model_data": 100401,
+      "name": "cave_goblin_backpack",
+      "model": "../../assets/ms/models/mobs/cave_goblin/cave_goblin_backpack.bbmodel",
+      "scale": 0.88,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.059,
+      "centre": [
+        0,
+        -1.21
+      ]
+    },
+    {
+      "custom_model_data": 100402,
+      "name": "cave_goblin_beige",
+      "model": "../../assets/ms/models/mobs/cave_goblin/cave_goblin_beige.bbmodel",
+      "scale": 0.95,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.059,
+      "centre": [
+        0,
+        -1.21
+      ]
+    },
+    {
+      "custom_model_data": 100403,
+      "name": "cave_goblin_blue",
+      "model": "../../assets/ms/models/mobs/cave_goblin/cave_goblin_blue.bbmodel",
+      "scale": 0.95,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.059,
+      "centre": [
+        0,
+        -1.21
+      ]
+    },
+    {
+      "custom_model_data": 100404,
+      "name": "cave_goblin_brown",
+      "model": "../../assets/ms/models/mobs/cave_goblin/cave_goblin_brown.bbmodel",
+      "scale": 0.95,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.059,
+      "centre": [
+        0,
+        -1.21
+      ]
+    },
+    {
+      "custom_model_data": 100405,
+      "name": "remsai",
+      "model": "../../assets/ms/models/mobs/gnome/remsai.bbmodel",
+      "scale": 0.65,
+      "clips": {
+        "walking": 1,
+        "idle": 2
+      }
+    },
+    {
+      "custom_model_data": 100406,
+      "name": "skeleton_barrows_unarmed",
+      "model": "../../assets/ms/models/mobs/skeleton/skeleton_barrows_unarmed.bbmodel",
+      "scale": 1.03,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "centre": [
+        0,
+        1
+      ]
+    },
+    {
+      "custom_model_data": 100407,
+      "name": "skeleton_round_shield_armed",
+      "model": "../../assets/ms/models/mobs/skeleton/skeleton_round_shield_armed.bbmodel",
+      "scale": 1.03,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "centre": [
+        0,
+        1
+      ]
+    },
+    {
+      "custom_model_data": 100408,
+      "name": "skeleton_round_shield_unarmed",
+      "model": "../../assets/ms/models/mobs/skeleton/skeleton_round_shield_unarmed.bbmodel",
+      "scale": 1.03,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "centre": [
+        0,
+        1
+      ]
+    },
+    {
+      "custom_model_data": 100409,
+      "name": "skeleton_sq_shield_barrows",
+      "model": "../../assets/ms/models/mobs/skeleton/skeleton_sq_shield_barrows.bbmodel",
+      "scale": 1.03,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "centre": [
+        0,
+        1
+      ]
+    },
+    {
+      "custom_model_data": 100410,
+      "name": "blood_snail",
+      "model": "../../assets/ms/models/mobs/snail/blood_snail.bbmodel",
+      "scale": 0.81,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "defend": 3,
+        "ranged": 4
+      },
+      "drop": -0.033
+    },
+    {
+      "custom_model_data": 100411,
+      "name": "blood_snail_pointed",
+      "model": "../../assets/ms/models/mobs/snail/blood_snail_pointed.bbmodel",
+      "scale": 0.85,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "defend": 3,
+        "ranged": 4
+      },
+      "drop": -0.033
+    },
+    {
+      "custom_model_data": 100412,
+      "name": "bruise_snail",
+      "model": "../../assets/ms/models/mobs/snail/bruise_snail.bbmodel",
+      "scale": 0.81,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "defend": 3,
+        "ranged": 4
+      },
+      "drop": -0.033
+    },
+    {
+      "custom_model_data": 100413,
+      "name": "bruise_snail_pointed",
+      "model": "../../assets/ms/models/mobs/snail/bruise_snail_pointed.bbmodel",
+      "scale": 0.85,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "defend": 3,
+        "ranged": 4
+      },
+      "drop": -0.033
+    },
+    {
+      "custom_model_data": 100414,
+      "name": "tortoise",
+      "model": "../../assets/ms/models/mobs/tortoise/tortoise.bbmodel",
+      "scale": 3.65,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": 0.011,
+      "centre": [
+        -0.25,
+        -1.13
+      ]
+    },
+    {
+      "custom_model_data": 100415,
+      "name": "tortoise_with_riders",
+      "model": "../../assets/ms/models/mobs/tortoise/tortoise_with_riders.bbmodel",
+      "scale": 2.7,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4,
+        "magic": 5,
+        "ranged": 6
+      },
+      "centre": [
+        -0.64,
+        -0.15
+      ]
+    },
+    {
+      "custom_model_data": 100416,
+      "name": "wall_beast",
+      "model": "../../assets/ms/models/mobs/wall_beast/wall_beast.bbmodel",
+      "scale": 1.43,
+      "clips": {
+        "idle": 1,
+        "melee": 2,
+        "defend": 3,
+        "grab_success": 4,
+        "grab_fail": 5
+      },
+      "drop": -0.033,
+      "centre": [
+        0,
+        14.09
+      ]
     }
   ],
   "_model_locations": "Mob sources are in assets/ms/models/mobs; model paths resolve relative to mobs/models. Skillcape props remain in mobs/models."
