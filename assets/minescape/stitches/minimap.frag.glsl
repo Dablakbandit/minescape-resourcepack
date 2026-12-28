@@ -53,7 +53,7 @@ const ivec3 MS_MINIMAP_KEY = ivec3(1, 2, 3);
 // The ground's grain, so that nothing is one flat colour: each block a little darker or lighter, one of four steps, as if
 // at random. By where the block is in the world, not on the map, so it stays on its block as the map moves and turns:
 // the ground's maps say where their first column and row are (PlayerMinimap's ORIGIN, eight bits each); an older
-// server doesn't, and has none. Less on what is nearly white and on water, none on black.
+// server doesn't, and has none. Much less on what is nearly white, where it shows most, and less on water, none on black.
 const int MS_MINIMAP_ORIGIN = 24;
 
 vec3 msMinimapGrain(vec3 colour, ivec2 block) {
@@ -68,7 +68,7 @@ vec3 msMinimapGrain(vec3 colour, ivec2 block) {
     any = (any ^ (any >> 13)) * 0xC2B2AE35u;
     float msStep = float(any >> 30) / 1.5 - 1.0;
     float most = 0.045 + 0.012 / max(bright, 0.15);
-    most *= 1.0 - 0.4 * smoothstep(0.8, 1.0, bright);
+    most *= 1.0 - 0.7 * smoothstep(0.7, 0.92, dot(colour, vec3(0.299, 0.587, 0.114)));
     if (colour.b > 1.15 * max(colour.r, colour.g)) {
         most *= 0.5;
     }
