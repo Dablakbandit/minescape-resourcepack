@@ -98,7 +98,9 @@ class Atlas:
         if v0 > v1:
             piece = piece.transpose(Image.FLIP_TOP_BOTTOM)
         piece = piece.rotate(-rotation, expand=True)
-        return self.add(piece), (0, 0, piece.width, piece.height)
+        # a piece the sheet already has is shared: a model with many turned faces of the same texels (the tortoise's
+        # riders) otherwise outgrew the texture size Bedrock takes
+        return self.add(piece, ("patch", piece.size, piece.tobytes())), (0, 0, piece.width, piece.height)
 
     def pack(self):
         """Lays everything out; returns the sheet and each image's corner on it."""

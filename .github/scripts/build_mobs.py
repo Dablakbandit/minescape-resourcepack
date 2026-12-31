@@ -67,7 +67,8 @@ should be clicked, standing as the mob stands at rest: run/mobs.json gets the bo
 stand's feet, at the mob's scale and lowered by its "drop" as the model is, with "hitbox_modelled": true. It is never drawn,
 fitted, centred, animated or packed, on Java or Bedrock (bedrock_entities.py takes it out the same way), and a cube's
 own rotation is ignored. Without one the hitbox is fitted to the model: its height, and 0.8 of its width and length
-at rest, about its middle. add_hitboxes.py gives a model that has none a cube that hits as before.
+at rest, about its middle. add_hitboxes.py gives a model that has none a cube that hits as before. A mob with a "centre"
+has its box moved over the stand, unless it has "hitbox_on_model": true (about_stand()).
 
 Texture variants, as armour has looks: a mob may take its model's textures from other PNGs ("textures": {"<texture
 name in the model>": "<png, a path from mobs/models/ as "model" is>"}), so one model and its animations are several
@@ -880,9 +881,10 @@ def dropped(box, drop):
 
 
 def about_stand(box, mob):
-    """A hitbox as big, its middle over the stand, for a mob given a "centre" (placement()): the plugin's box turns
-    with no mob, so one out in front of where it turns would be clicked there whichever way it faced."""
-    if "centre" not in mob:
+    """A hitbox as big, its middle over the stand, for a mob given a "centre" (placement()), whose box is more than its
+    body (a club held out in front); one with "hitbox_on_model" keeps it where its model is, a body all to one side of
+    the stand (a grown dragon, behind it). The plugin turns either with the mob."""
+    if "centre" not in mob or mob.get("hitbox_on_model"):
         return box
     hx, hz = (box[3] - box[0]) / 2, (box[5] - box[2]) / 2
     return [round(-hx, 2) + 0.0, box[1], round(-hz, 2) + 0.0, round(hx, 2) + 0.0, box[4], round(hz, 2) + 0.0]
