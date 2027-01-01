@@ -5,11 +5,6 @@
   "_static": "Mobs whose model was redone and has no animations yet: not animated, so not built and not in mobs.json, and the plugin gives each its mob type's own (static) model. Each keeps its custom model data here, which is never given to another mob; the pack still draws it, as this static model, for a server whose mobs.json is from before. To animate one again, move its name and number back to mobs with its new model, clips and scale (its old entry is in this file's history).",
   "static": [
     {
-      "custom_model_data": 100025,
-      "name": "aberrant_spectre",
-      "model": "ms:mobs/aberrant_spectre/aberrant_spectre"
-    },
-    {
       "custom_model_data": 100039,
       "name": "big_wolf_feldip",
       "model": "ms:mobs/wolf/big_wolf_feldip"
@@ -25,11 +20,6 @@
       "model": "ms:mobs/black_demon/black_demon"
     },
     {
-      "custom_model_data": 100053,
-      "name": "cyclops",
-      "model": "ms:mobs/cyclop/cyclop"
-    },
-    {
       "custom_model_data": 100054,
       "name": "dungeon_rat",
       "model": "ms:mobs/giantrat/dungeon_rat_small"
@@ -43,31 +33,6 @@
       "custom_model_data": 100067,
       "name": "giant_rat",
       "model": "ms:mobs/giantrat/static"
-    },
-    {
-      "custom_model_data": 100074,
-      "name": "hill_giant",
-      "model": "ms:mobs/hill_giant/static"
-    },
-    {
-      "custom_model_data": 100079,
-      "name": "king_scorpion",
-      "model": "ms:mobs/king_scorpion/king_scorpion"
-    },
-    {
-      "custom_model_data": 100095,
-      "name": "pit_scorpion",
-      "model": "ms:mobs/scorpion/pit_scorpion"
-    },
-    {
-      "custom_model_data": 100096,
-      "name": "poison_scorpion",
-      "model": "ms:mobs/poison_scorpion/poison_scorpion"
-    },
-    {
-      "custom_model_data": 100098,
-      "name": "scorpion",
-      "model": "ms:mobs/scorpion/static"
     },
     {
       "custom_model_data": 100113,
@@ -125,11 +90,6 @@
       "model": "ms:mobs/mammoth/mammoth_baby_glitched"
     },
     {
-      "custom_model_data": 100197,
-      "name": "scorpion_glitched",
-      "model": "ms:mobs/scorpion/scorpion_glitched"
-    },
-    {
       "custom_model_data": 100336,
       "name": "delrith",
       "model": "ms:mobs/delrith/delrith"
@@ -140,11 +100,6 @@
       "model": "ms:mobs/greater_demon"
     },
     {
-      "custom_model_data": 100338,
-      "name": "lesser_demon",
-      "model": "ms:mobs/lesser_demon/lesser_demon"
-    },
-    {
       "custom_model_data": 100344,
       "name": "belona",
       "model": "ms:mobs/dwarf/dwarf_belona"
@@ -153,16 +108,6 @@
       "custom_model_data": 100349,
       "name": "thurgo",
       "model": "ms:mobs/thurgo/thurgo"
-    },
-    {
-      "custom_model_data": 100356,
-      "name": "moss_giant",
-      "model": "ms:mobs/moss_giant/moss_giant"
-    },
-    {
-      "custom_model_data": 100357,
-      "name": "moss_guardian",
-      "model": "ms:mobs/moss_giant/moss_guardian"
     }
   ],
   "mobs": [
@@ -4826,6 +4771,189 @@
         "defend": 5
       },
       "drop": -0.003
+    },
+    {
+      "custom_model_data": 100025,
+      "name": "aberrant_spectre",
+      "model": "../../assets/ms/models/mobs/aberrant_spectre/aberrant_spectre.bbmodel",
+      "scale": 1.837,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "defend": 3,
+        "magic": 4
+      },
+      "drop": 0.009
+    },
+    {
+      "custom_model_data": 100053,
+      "name": "cyclops",
+      "model": "../../assets/ms/models/mobs/cyclop/cyclop.bbmodel",
+      "scale": 2.185,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": 0.012,
+      "centre": [
+        0.0,
+        -0.32
+      ]
+    },
+    {
+      "custom_model_data": 100074,
+      "name": "hill_giant",
+      "model": "../../assets/ms/models/mobs/hill_giant/hill_giant.bbmodel",
+      "scale": 1.951,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": 0.011,
+      "centre": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "custom_model_data": 100079,
+      "name": "king_scorpion",
+      "model": "../../assets/ms/models/mobs/king_scorpion/king_scorpion.bbmodel",
+      "scale": 1.922,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": 0.008,
+      "centre": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "custom_model_data": 100095,
+      "name": "pit_scorpion",
+      "model": "../../assets/ms/models/mobs/scorpion/pit_scorpion.bbmodel",
+      "scale": 0.699,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": 0.003,
+      "centre": [
+        0.0,
+        -3.18
+      ]
+    },
+    {
+      "custom_model_data": 100096,
+      "name": "poison_scorpion",
+      "model": "../../assets/ms/models/mobs/scorpion/poison_scorpion.bbmodel",
+      "scale": 1.572,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": 0.007,
+      "centre": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "custom_model_data": 100098,
+      "name": "scorpion",
+      "model": "../../assets/ms/models/mobs/scorpion/scorpion.bbmodel",
+      "scale": 1.572,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": 0.007,
+      "centre": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "custom_model_data": 100197,
+      "name": "scorpion_glitched",
+      "model": "../../assets/ms/models/mobs/scorpion/scorpion_glitched.bbmodel",
+      "scale": 1.572,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": 0.007,
+      "centre": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "custom_model_data": 100338,
+      "name": "lesser_demon",
+      "model": "../../assets/ms/models/mobs/lesser_demon/lesser_demon.bbmodel",
+      "scale": 1.542,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": 0.002,
+      "centre": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "custom_model_data": 100356,
+      "name": "moss_giant",
+      "model": "../../assets/ms/models/mobs/moss_giant/moss_giant.bbmodel",
+      "scale": 1.972,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.01,
+      "centre": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "custom_model_data": 100357,
+      "name": "moss_guardian",
+      "model": "../../assets/ms/models/mobs/moss_giant/moss_guardian.bbmodel",
+      "scale": 2.629,
+      "clips": {
+        "walking": 1,
+        "idle": 2,
+        "melee": 3,
+        "defend": 4
+      },
+      "drop": -0.014,
+      "centre": [
+        0.0,
+        0.0
+      ]
     }
   ],
   "_model_locations": "Mob sources are in assets/ms/models/mobs; model paths resolve relative to mobs/models. Skillcape props remain in mobs/models."
