@@ -47,6 +47,12 @@ jobs:
         continue-on-error: true
         run: set -o pipefail; python .github/scripts/ground_displays.py --check 2>&1 | tee "$LOGS/ground.log"
 
+      - name: Textures clients load
+        # every texture an item's model draws is in textures/item or textures/block: nothing else loads
+        id: atlases
+        continue-on-error: true
+        run: set -o pipefail; python .github/scripts/check_item_atlases.py 2>&1 | tee "$LOGS/atlases.log"
+
       - name: Armour sheets
         id: armour
         continue-on-error: true
@@ -111,6 +117,7 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           FILES: ${{ steps.files.outcome }}
           GROUND: ${{ steps.ground.outcome }}
+          ATLASES: ${{ steps.atlases.outcome }}
           ARMOUR: ${{ steps.armour.outcome }}
           MOBS: ${{ steps.mobs.outcome }}
           HEADS: ${{ steps.heads.outcome }}
@@ -123,7 +130,8 @@ jobs:
           failed=0
           rows=''
           details=''
-          for check in "files|Files (JSON, models, conflict markers)|$FILES" "ground|Items on the ground|$GROUND" "armour|Armour sheets|$ARMOUR" \
+          for check in "files|Files (JSON, models, conflict markers)|$FILES" "ground|Items on the ground|$GROUND" \
+                       "atlases|Textures clients load|$ATLASES" "armour|Armour sheets|$ARMOUR" \
                        "mobs|Animated mobs|$MOBS" "heads|Posed NPCs' head items|$HEADS" \
                        "legacy|Models for clients before 1.21.11|$LEGACY" "icons|Stack count icons|$ICONS" \
                        "shaders|Slot text shaders|$SHADERS" "stitch|Stitch shaders|$STITCH"; do

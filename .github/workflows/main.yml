@@ -157,6 +157,11 @@ jobs:
         if: matrix.set == 'full'
         run: rm assets/minecraft/textures/particle/effect_*
 
+      - name: Check item models' textures
+        # every texture an item's model draws is one clients load (the patreon pack, as it is now)
+        if: matrix.set == 'full'
+        run: python .github/scripts/check_item_atlases.py
+
       - name: Archive patreon
         run: .github/scripts/archive.sh "patreon$SUFFIX.zip"
 
@@ -178,6 +183,10 @@ jobs:
         with:
           pack: .
           base: false
+
+      - name: Check item models' textures, 20
+        if: matrix.set == 'full'
+        run: python .github/scripts/check_item_atlases.py
 
       - name: Archive 20
         run: .github/scripts/archive.sh "20$SUFFIX.zip"
@@ -201,7 +210,8 @@ jobs:
         run: python .github/scripts/legacy_models.py --sync
 
       - name: Check item models' atlases
-        # From 26.1 an item model mixing item textures with a missing one breaks its whole item.
+        # Every texture an item's model draws is one clients load, and from 26.1 an item model mixing item
+        # textures with a missing one breaks its whole item.
         if: matrix.set == 'full'
         run: python .github/scripts/check_item_atlases.py
 
