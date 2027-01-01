@@ -35,7 +35,8 @@ jobs:
           echo "LOGS=$RUNNER_TEMP/checks" >> "$GITHUB_ENV"
 
       - name: Files
-        # every .json, .bbmodel and .mcmeta reads as JSON; no merge conflict markers anywhere
+        # every .json, .bbmodel and .mcmeta reads as JSON; no merge conflict markers anywhere;
+        # every model and texture of the pack's own that something names is there
         id: files
         continue-on-error: true
         run: set -o pipefail; python .github/scripts/check_files.py 2>&1 | tee "$LOGS/files.log"
