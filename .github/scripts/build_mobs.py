@@ -69,6 +69,8 @@ fitted, centred, animated or packed, on Java or Bedrock (bedrock_entities.py tak
 own rotation is ignored. Without one the hitbox is fitted to the model: its height, and 0.8 of its width and length
 at rest, about its middle. add_hitboxes.py gives a model that has none a cube that hits as before. A mob with a "centre"
 has its box moved over the stand, unless it has "hitbox_on_model": true (about_stand()).
+Every mob stands on the middle of its body (nose to tail; a held weapon does not count), and its hitbox covers what is
+drawn of it at rest, but for held weapons and the tips of very wide wings.
 
 Texture variants, as armour has looks: a mob may take its model's textures from other PNGs ("textures": {"<texture
 name in the model>": "<png, a path from mobs/models/ as "model" is>"}), so one model and its animations are several
@@ -883,7 +885,7 @@ def dropped(box, drop):
 def about_stand(box, mob):
     """A hitbox as big, its middle over the stand, for a mob given a "centre" (placement()), whose box is more than its
     body (a club held out in front); one with "hitbox_on_model" keeps it where its model is, a body all to one side of
-    the stand (a grown dragon, behind it). The plugin turns either with the mob."""
+    the stand (none today: every mob stands on its middle). The plugin turns either with the mob."""
     if "centre" not in mob or mob.get("hitbox_on_model"):
         return box
     hx, hz = (box[3] - box[0]) / 2, (box[5] - box[2]) / 2
