@@ -510,7 +510,7 @@ CUBE = 32
 # the most cubes a body part's model has (the stitch tests them all); a cape's rows, when it needs, up to
 # CAPE_ROW_CUBES
 MAX_CUBES = 32
-CAPE_ROW_CUBES = 40
+CAPE_ROW_CUBES = 64
 # where a header row lists its cubes' first three texels (flags and box), side by side
 HEADER_CUBES = 16
 # a cube's faces, by its own axes' ends: x low and high, y low and high, z low and high
