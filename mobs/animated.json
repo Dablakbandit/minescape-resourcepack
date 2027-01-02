@@ -544,13 +544,14 @@
       "custom_model_data": 100037,
       "name": "bat",
       "model": "../../assets/ms/models/mobs/bat/bat.bbmodel",
-      "scale": 0.55,
+      "scale": 1.163,
       "clips": {
         "walking": 1,
         "melee": 2,
         "defend": 3
       },
-      "drop": -0.31
+      "drop": 0.35,
+      "walk_side": 0.8
     },
     {
       "custom_model_data": 100038,
@@ -858,14 +859,15 @@
     {
       "custom_model_data": 100063,
       "name": "giant_bat",
-      "model": "../../assets/ms/models/mobs/bat/giant_bat.bbmodel",
-      "scale": 1.08,
+      "model": "../../assets/ms/models/mobs/bat/bat.bbmodel",
+      "scale": 1.967,
       "clips": {
         "walking": 1,
         "melee": 2,
         "defend": 3
       },
-      "drop": -0.445
+      "drop": 1.1,
+      "walk_side": 1.58
     },
     {
       "custom_model_data": 100064,
@@ -897,7 +899,7 @@
       "custom_model_data": 100066,
       "name": "giant_mole",
       "model": "../../assets/ms/models/mobs/giant_mole/giant_mole.bbmodel",
-      "scale": 2.12,
+      "scale": 2.39,
       "clips": {
         "walking": 1,
         "idle": 2,
@@ -908,8 +910,8 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": -0.08,
-      "walk_side": 3.12
+      "walk_side": 3.12,
+      "drop": -0.06
     },
     {
       "custom_model_data": 100068,
@@ -2149,54 +2151,50 @@
     {
       "custom_model_data": 100358,
       "name": "giant_mole_baby_mole",
-      "model": "../../assets/ms/models/mobs/giant_mole/baby_mole.bbmodel",
-      "scale": 1,
+      "model": "../../assets/ms/models/mobs/giant_mole/baby_mole_grey.bbmodel",
+      "scale": 1.055,
       "clips": {
         "walking": 1,
         "idle": 2,
-        "periodic_idle": 3,
-        "melee": 4,
-        "defend": 5
+        "periodic_idle": 3
       },
-      "drop": -0.038
+      "drop": -0.03
     },
     {
       "custom_model_data": 100359,
       "name": "baby_mole_chest",
-      "model": "../../assets/ms/models/mobs/giant_mole/baby_mole_chest.bbmodel",
-      "scale": 0.94,
+      "model": "../../assets/ms/models/mobs/giant_mole/giant_mole_chest_pet.bbmodel",
+      "scale": 0.98,
       "clips": {
         "walking": 1,
         "idle": 2,
         "periodic_idle": 3
       },
-      "drop": -0.015
+      "drop": -0.03
     },
     {
       "custom_model_data": 100360,
       "name": "baby_mole_pink_chest",
-      "model": "../../assets/ms/models/mobs/giant_mole/baby_mole_pink_chest.bbmodel",
-      "scale": 0.94,
+      "model": "../../assets/ms/models/mobs/giant_mole/small_mole_chest_pet.bbmodel",
+      "scale": 0.98,
       "clips": {
         "walking": 1,
         "idle": 2,
         "periodic_idle": 3
       },
-      "drop": -0.015
+      "drop": -0.03
     },
     {
       "custom_model_data": 100361,
       "name": "baby_mole_rat",
-      "model": "../../assets/ms/models/mobs/giant_mole/baby_mole_rat.bbmodel",
-      "scale": 1,
+      "model": "../../assets/ms/models/mobs/giant_mole/baby_mole_pink.bbmodel",
+      "scale": 1.055,
       "clips": {
         "walking": 1,
         "idle": 2,
-        "periodic_idle": 3,
-        "melee": 4,
-        "defend": 5
+        "periodic_idle": 3
       },
-      "drop": -0.038
+      "drop": -0.03
     },
     {
       "custom_model_data": 100362,
@@ -2864,12 +2862,12 @@
     {
       "custom_model_data": 100186,
       "name": "valentine_bear",
-      "model": "../../assets/ms/models/mobs/pets/chest_pets/valentine_bear.bbmodel",
-      "scale": 1.14,
+      "model": "../../assets/ms/models/mobs/valentines_bear/valentine_pet.bbmodel",
+      "scale": 0.67,
       "clips": {
         "walking": 1
       },
-      "drop": 0.106
+      "drop": 0.15
     },
     {
       "custom_model_data": 100187,
@@ -5659,6 +5657,16 @@
         0.0
       ],
       "walk_side": 2
+    },
+    {
+      "custom_model_data": 100480,
+      "name": "lieutenant_schepbur",
+      "model": "../../assets/ms/models/mobs/dwarf/lieutenant_schepbur.bbmodel",
+      "scale": 0.665,
+      "clips": {
+        "walking": 1,
+        "idle": 2
+      }
     }
   ],
   "_model_locations": "Mob sources are in assets/ms/models/mobs; model paths resolve relative to mobs/models. Skillcape props remain in mobs/models."
