@@ -71,6 +71,7 @@ at rest, about its middle. add_hitboxes.py gives a model that has none a cube th
 has its box moved over the stand, unless it has "hitbox_on_model": true (about_stand()).
 Every mob stands on the middle of its body (nose to tail; a held weapon does not count), and its hitbox covers what is
 drawn of it at rest, but for held weapons and the tips of very wide wings.
+run/mobs.json also gets a mob's "walk_side" and "front", where it has them (mobs/animated.json's "_sizes").
 
 Texture variants, as armour has looks: a mob may take its model's textures from other PNGs ("textures": {"<texture
 name in the model>": "<png, a path from mobs/models/ as "model" is>"}), so one model and its animations are several
@@ -1300,6 +1301,10 @@ def build(mob, write=True):
     if boxes:
         # the plugin can tell a hitbox the modeller drew from a fitted one
         out["hitbox_modelled"] = True
+    for size in ("walk_side", "front"):
+        # the plugin's sizes for it other than the hitbox's own (mobs/animated.json's "_sizes")
+        if size in mob:
+            out[size] = mob[size]
     if mob.get("sounds"):
         # the plugin plays the mob type's own mob:<type id>.<clip> event for these (assets/mob/sounds.json)
         out["sounds"] = mob["sounds"]

@@ -1,6 +1,7 @@
 {
   "_about": "Animated mobs: each an item on an armour stand's head, leather horse armour with this custom model data (from 100001, above every item's), its model a Blockbench model in mobs/models/ whose animations the item shader plays (build_mobs.py bakes them into the model's texture, the mobs stitch plays them). The item's dye names the clip, by the ids here, and when it started. clips are by the model's animation names; end is how a clip ends where the model's own loop setting isn't what the mob wants (loop, once and hold: it stands in its last frame until the next clip). scale is the model's size on the stand's head (at most 4); drop lowers it by that many blocks, so its feet meet the ground (or raises it, negative, for a mob that hovers); with none its model's y 0 stands on the ground. centre is the model's point (x, z in its units) that stands over the stand and that it turns about, for a mob whose middle isn't its body's (one holding a long weapon out in front); with none its middle at rest. textures swaps the model's textures, by their names in it, for other PNGs of the same layout (paths from mobs/models/): the same model and animations in other colours (see _variants). sounds lists the clips the mob has a sound of its own for (ranged, magic, dragonfire): every mob type wearing it then plays mob:<type id>.<clip>, which must be in assets/mob/sounds.json, in place of the player's shot or spell (melee, defend and death always play the type's own attack, defend and death). The release publishes mobs.json (each mob's custom model data, clip ids, ticks and a hitbox fitted to the model), which the plugin reads: a mob type names its mob here in entity_info's animated.",
   "_skillcapes": "Skillcape emotes are props played the same way: skillcape_<skill>, <skill> the skill's name in lower case as the plugin has it (skillcape_attack, skillcape_ranged, skillcape_runecrafting, skillcape_construction), \"origin\": true and one clip, emote, which ends holding its last frame. The plugin stands it at the player's feet facing where they face, plays it once and takes it away. The player stands at the model's origin facing +z (a mob's front), their right hand on -x. origin keeps the model's origin over the stand, not its middle, and draws it a block a 16 units (no scale): within 60 units of the origin and 117 tall. A trimmed cape plays its cape's. These props are placeholders after OSRS's emotes, each as long as the cape's emote there (cooking's, smithing's and woodcutting's capped at 11.5 s: a clip that doesn't loop must be under 12 s, since it's timed from the game time mod 240 ticks).",
+  "_sizes": "A mob walks and keeps its distance by its hitbox's longer side, rounded to whole blocks, and melee is measured from that hitbox. walk_side is that longer side in blocks, for walking and distance only, where the hitbox covers more than the mob should walk as: a wider mob no longer fits its corridors. front is how far ahead of its middle melee is measured from, in blocks, where its bite or swing is drawn further out than its hitbox: a chasing mob stops a block off it. Measure it with the plugin's tools/melee-path-check/drawn.py.",
   "_variants": "Texture variants, as armour has looks: an entry with \"base\": \"<mob>\" and \"textures\": {\"<texture name in the base's model>\": \"<png, a path from mobs/models/ as model paths are>\"} is the base mob in other colours, under its own name and custom model data (the next free one), for a mob type's \"animated\". It takes its base's model, clips, scale, drop and hitbox (it may set scale, drop or the rest itself, not model or clips). A swapped texture has the model's texture's size and layout; the build stops if not. On Java each costs a sprite as big as its base's; on Bedrock only its texture.",
   "_static": "Mobs whose model was redone and has no animations yet: not animated, so not built and not in mobs.json, and the plugin gives each its mob type's own (static) model. Each keeps its custom model data here, which is never given to another mob; the pack still draws it, as this static model, for a server whose mobs.json is from before. To animate one again, move its name and number back to mobs with its new model, clips and scale (its old entry is in this file's history).",
   "static": [
@@ -587,7 +588,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100043,
@@ -600,7 +603,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.063
+      "drop": -0.063,
+      "walk_side": 2.14
     },
     {
       "custom_model_data": 100044,
@@ -613,7 +617,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.172
+      "drop": -0.172,
+      "walk_side": 2.52
     },
     {
       "custom_model_data": 100045,
@@ -651,7 +656,9 @@
       "centre": [
         0.0,
         0.63
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100047,
@@ -678,7 +685,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100048,
@@ -733,7 +742,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.033
+      "drop": -0.033,
+      "walk_side": 0.94
     },
     {
       "custom_model_data": 100052,
@@ -815,7 +825,8 @@
       "centre": [
         0.24,
         -4.03
-      ]
+      ],
+      "front": 2.35
     },
     {
       "custom_model_data": 100061,
@@ -828,7 +839,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.045
+      "drop": -0.045,
+      "walk_side": 2.24
     },
     {
       "custom_model_data": 100062,
@@ -896,7 +908,8 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": -0.08
+      "drop": -0.08,
+      "walk_side": 3.12
     },
     {
       "custom_model_data": 100068,
@@ -945,7 +958,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100071,
@@ -1018,7 +1033,8 @@
       "centre": [
         0.11,
         -1.14
-      ]
+      ],
+      "front": 1.35
     },
     {
       "custom_model_data": 100077,
@@ -1043,7 +1059,9 @@
       "centre": [
         0.0,
         0.63
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100078,
@@ -1060,7 +1078,8 @@
       "centre": [
         0.0,
         -4.89
-      ]
+      ],
+      "front": 1.45
     },
     {
       "custom_model_data": 100080,
@@ -1193,7 +1212,8 @@
       "centre": [
         -0.59,
         -1.19
-      ]
+      ],
+      "front": 1.6
     },
     {
       "custom_model_data": 100089,
@@ -1242,7 +1262,8 @@
       "centre": [
         0.0,
         -0.43
-      ]
+      ],
+      "front": 1.45
     },
     {
       "custom_model_data": 100092,
@@ -1425,7 +1446,9 @@
       "centre": [
         0.0,
         0.63
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100108,
@@ -1475,7 +1498,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.056
+      "drop": -0.056,
+      "walk_side": 1.84
     },
     {
       "custom_model_data": 100112,
@@ -1509,7 +1533,8 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": -0.083
+      "drop": -0.083,
+      "walk_side": 2.2
     },
     {
       "custom_model_data": 100115,
@@ -1652,7 +1677,8 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": -0.083
+      "drop": -0.083,
+      "walk_side": 2.2
     },
     {
       "custom_model_data": 100319,
@@ -1666,7 +1692,8 @@
         "melee": 4,
         "defend": 5
       },
-      "drop": -0.083
+      "drop": -0.083,
+      "walk_side": 1.96
     },
     {
       "custom_model_data": 100320,
@@ -1786,7 +1813,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.013
+      "drop": -0.013,
+      "walk_side": 2.62
     },
     {
       "custom_model_data": 100330,
@@ -1812,7 +1840,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.013
+      "drop": -0.013,
+      "walk_side": 2.62
     },
     {
       "custom_model_data": 100332,
@@ -1825,7 +1854,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.013
+      "drop": -0.013,
+      "walk_side": 2.62
     },
     {
       "custom_model_data": 100333,
@@ -1838,7 +1868,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.013
+      "drop": -0.013,
+      "walk_side": 2.62
     },
     {
       "custom_model_data": 100334,
@@ -1848,7 +1879,8 @@
       "clips": {
         "idle": 1
       },
-      "drop": -0.053
+      "drop": -0.053,
+      "walk_side": 2.66
     },
     {
       "custom_model_data": 100335,
@@ -1861,7 +1893,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.073
+      "drop": -0.073,
+      "walk_side": 2.46
     },
     {
       "custom_model_data": 100339,
@@ -1874,7 +1907,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.002
+      "drop": -0.002,
+      "walk_side": 1.74
     },
     {
       "custom_model_data": 100340,
@@ -1899,7 +1933,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100478,
@@ -1924,7 +1960,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100341,
@@ -1958,7 +1996,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100477,
@@ -1983,7 +2023,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100343,
@@ -2054,7 +2096,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.025
+      "drop": -0.025,
+      "walk_side": 1.02
     },
     {
       "custom_model_data": 100352,
@@ -2522,7 +2565,8 @@
       "centre": [
         -0.16,
         1.36
-      ]
+      ],
+      "front": 0.75
     },
     {
       "custom_model_data": 100146,
@@ -2535,7 +2579,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.043
+      "drop": -0.043,
+      "walk_side": 1.02
     },
     {
       "custom_model_data": 100147,
@@ -2604,7 +2649,8 @@
       "centre": [
         -0.65,
         -0.37
-      ]
+      ],
+      "front": 1.35
     },
     {
       "custom_model_data": 100161,
@@ -2617,7 +2663,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.023
+      "drop": 0.023,
+      "walk_side": 1.96
     },
     {
       "custom_model_data": 100162,
@@ -2665,7 +2712,8 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": -0.145
+      "drop": -0.145,
+      "walk_side": 3.22
     },
     {
       "custom_model_data": 100168,
@@ -2687,7 +2735,8 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.045
+      "drop": 0.045,
+      "walk_side": 2.18
     },
     {
       "custom_model_data": 100171,
@@ -2866,7 +2915,8 @@
         "walking": 1,
         "idle": 2
       },
-      "drop": 0.042
+      "drop": 0.042,
+      "walk_side": 2.18
     },
     {
       "custom_model_data": 100194,
@@ -2878,7 +2928,8 @@
         "idle": 2,
         "melee": 3,
         "defend": 4
-      }
+      },
+      "walk_side": 1.0
     },
     {
       "custom_model_data": 100196,
@@ -3330,7 +3381,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.178
+      "drop": -0.178,
+      "walk_side": 2.44
     },
     {
       "custom_model_data": 100252,
@@ -3536,7 +3588,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.063
+      "drop": -0.063,
+      "walk_side": 4.94
     },
     {
       "custom_model_data": 100289,
@@ -3567,7 +3620,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": 0.01
+      "drop": 0.01,
+      "walk_side": 1.7
     },
     {
       "custom_model_data": 100291,
@@ -3581,7 +3635,8 @@
         "defend": 4,
         "screech": 5
       },
-      "drop": 0.61
+      "drop": 0.61,
+      "walk_side": 2.56
     },
     {
       "custom_model_data": 100296,
@@ -3607,7 +3662,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.063
+      "drop": -0.063,
+      "walk_side": 2.14
     },
     {
       "custom_model_data": 100300,
@@ -3618,7 +3674,8 @@
         "walking": 1,
         "idle": 2,
         "periodic_idle": 3
-      }
+      },
+      "front": 0.75
     },
     {
       "custom_model_data": 100306,
@@ -3740,7 +3797,8 @@
         "melee": 3,
         "defend": 4,
         "magic": 5
-      }
+      },
+      "walk_side": 2.18
     },
     {
       "custom_model_data": 100381,
@@ -3766,7 +3824,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.066
+      "drop": -0.066,
+      "walk_side": 2.78
     },
     {
       "custom_model_data": 100383,
@@ -3824,7 +3883,8 @@
         "idle": 2,
         "melee": 3,
         "defend": 4
-      }
+      },
+      "walk_side": 2.7
     },
     {
       "custom_model_data": 100388,
@@ -3937,7 +3997,8 @@
         "melee": 3,
         "defend": 4
       },
-      "drop": -0.042
+      "drop": -0.042,
+      "walk_side": 1.72
     },
     {
       "custom_model_data": 100398,
@@ -3972,7 +4033,8 @@
         "idle": 2,
         "melee": 3,
         "defend": 4
-      }
+      },
+      "walk_side": 2.18
     },
     {
       "custom_model_data": 100401,
@@ -4196,7 +4258,8 @@
       "centre": [
         -0.65,
         0.72
-      ]
+      ],
+      "walk_side": 5.0
     },
     {
       "custom_model_data": 100415,
@@ -4215,7 +4278,8 @@
         -0.64,
         -0.15
       ],
-      "drop": -0.008
+      "drop": -0.008,
+      "walk_side": 4.0
     },
     {
       "custom_model_data": 100416,
@@ -4479,7 +4543,9 @@
       "centre": [
         0.0,
         0.63
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100434,
@@ -4504,7 +4570,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100435,
@@ -4529,7 +4597,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100436,
@@ -4554,7 +4624,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100437,
@@ -4579,7 +4651,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100438,
@@ -4604,7 +4678,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100439,
@@ -4629,7 +4705,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100440,
@@ -4654,7 +4732,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100441,
@@ -4679,7 +4759,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100442,
@@ -4704,7 +4786,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100443,
@@ -4729,7 +4813,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100444,
@@ -4754,7 +4840,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100445,
@@ -4779,7 +4867,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100446,
@@ -4804,7 +4894,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100479,
@@ -4829,7 +4921,9 @@
       "centre": [
         0.0,
         0.16
-      ]
+      ],
+      "walk_side": 5.08,
+      "front": 4.0
     },
     {
       "custom_model_data": 100447,
@@ -4938,7 +5032,8 @@
         "defend": 3,
         "magic": 4
       },
-      "drop": 0.009
+      "drop": 0.009,
+      "walk_side": 1
     },
     {
       "custom_model_data": 100053,
@@ -5261,7 +5356,8 @@
       "centre": [
         0.0,
         3.12
-      ]
+      ],
+      "walk_side": 2
     },
     {
       "custom_model_data": 100095,
@@ -5278,7 +5374,8 @@
       "centre": [
         0.0,
         3.12
-      ]
+      ],
+      "walk_side": 1
     },
     {
       "custom_model_data": 100096,
@@ -5295,7 +5392,8 @@
       "centre": [
         0.0,
         3.12
-      ]
+      ],
+      "walk_side": 2
     },
     {
       "custom_model_data": 100098,
@@ -5312,7 +5410,8 @@
       "centre": [
         0.0,
         3.12
-      ]
+      ],
+      "walk_side": 2
     },
     {
       "custom_model_data": 100197,
@@ -5329,7 +5428,8 @@
       "centre": [
         0.0,
         3.12
-      ]
+      ],
+      "walk_side": 2
     },
     {
       "custom_model_data": 100338,
@@ -5346,7 +5446,8 @@
       "centre": [
         0.0,
         0.0
-      ]
+      ],
+      "walk_side": 2
     },
     {
       "custom_model_data": 100450,
@@ -5363,7 +5464,8 @@
       "centre": [
         0.0,
         0.0
-      ]
+      ],
+      "walk_side": 2
     },
     {
       "custom_model_data": 100451,
@@ -5380,7 +5482,8 @@
       "centre": [
         0.0,
         0.0
-      ]
+      ],
+      "walk_side": 2
     },
     {
       "custom_model_data": 100452,
@@ -5397,7 +5500,8 @@
       "centre": [
         0.0,
         0.0
-      ]
+      ],
+      "walk_side": 2
     },
     {
       "custom_model_data": 100476,
@@ -5414,7 +5518,8 @@
       "centre": [
         0.0,
         0.0
-      ]
+      ],
+      "walk_side": 2
     },
     {
       "custom_model_data": 100453,
@@ -5431,7 +5536,8 @@
       "centre": [
         0.0,
         0.0
-      ]
+      ],
+      "walk_side": 2
     },
     {
       "custom_model_data": 100356,
@@ -5516,7 +5622,8 @@
       "centre": [
         0.0,
         0.0
-      ]
+      ],
+      "walk_side": 2
     },
     {
       "custom_model_data": 100458,
@@ -5550,7 +5657,8 @@
       "centre": [
         0.0,
         0.0
-      ]
+      ],
+      "walk_side": 2
     }
   ],
   "_model_locations": "Mob sources are in assets/ms/models/mobs; model paths resolve relative to mobs/models. Skillcape props remain in mobs/models."
